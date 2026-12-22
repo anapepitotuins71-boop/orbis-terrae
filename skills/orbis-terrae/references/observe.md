@@ -63,7 +63,7 @@ Details in `sky.md`. Without a time of day, shadow direction is only a weak cons
 - Roof color and material (red terracotta / gray tile / flat roof / blue sheet metal), facade material (tile color, paint, stone).
 - For building elements, check the basic shape before using style words: round or pointed arches, number of window panes, columns.
 - Skyline: whether there are office clusters or supertall towers (weak: judges the city's tier).
-- Vegetation: evergreen or deciduous, flowering stage (first bloom / full bloom / petal fall), palms, bamboo groves, rice paddy color. **It must be paired with the month of capture to mean anything.**
+- Vegetation: evergreen or deciduous, flowering stage (first bloom / full bloom / petal fall), palms, bamboo groves, rice paddy color. The *stage* of the season **must be paired with the month of capture to mean anything**; the *species* needs no month: name every plant you can recognise and score it (`clues/nature.md`).
 - Fog, cloud, snow, ice: only weak supporting evidence.
 
 ## 7. Layer 6: terrain and water

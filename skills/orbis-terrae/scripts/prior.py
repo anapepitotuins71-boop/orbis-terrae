@@ -30,6 +30,7 @@ Subcommands (default when omitted is `compute`):
 Examples:
   prior.py --flora olive --flora stone-pine --flora orchard-young --pylon lattice --guardrail metal-w-beam \
            --road-type rural --driving-side right --relief rolling --out prior.json --heatmap heat.png
+  prior.py --plant umbrella-thorn --plant 'stone-pine|maritime-pine' --soil-color red-soil --relief flat      # recognised plants: plants.py list
   prior.py --board board.json --month 2 --phenology green-crops --sun-elev 34 --out prior.json --heatmap heat.png
   prior.py inspect 41.65,-0.88
   prior.py catalog
@@ -56,6 +57,7 @@ GEOPRIOR_DIR = DATA_DIR / "geoprior"
 sys.path.insert(0, str(HERE))
 import clues as clues_mod  # noqa: E402
 import patterns as patterns_mod  # noqa: E402
+import plants as plants_mod  # noqa: E402
 import regions as regions_mod  # noqa: E402
 import season as season_mod  # noqa: E402
 import sun as sun_mod  # noqa: E402
@@ -82,6 +84,7 @@ ABLATION_LAYERS = (
     "climate",
     "landcover",
     "biome",
+    "plants",
     "relief",
     "lithology",
     "soil",
@@ -529,12 +532,48 @@ LITH_SPECS = {
     "gypsum": "evaporite",
 }
 
+_SOILCOLOR: dict[str, np.ndarray] | None = None
+
+
+def _soil_colour(n_cells: int) -> dict[str, np.ndarray] | None:
+    """Colour of bare ground per cell (Sentinel-2, tools/build_nature_layers.py); None when the file is absent or for another grid."""
+    global _SOILCOLOR
+    if _SOILCOLOR is None:
+        f = GEOPRIOR_DIR / "soilcolor_025.npz"
+        _SOILCOLOR = {}
+        if f.exists():
+            with np.load(f) as z:
+                _SOILCOLOR = {k: z[k] for k in ("rg_p90", "bare")}
+    if not _SOILCOLOR or len(_SOILCOLOR["bare"]) != n_cells:
+        return None
+    return _SOILCOLOR
+
+
+def _red_ground(gd: GeopriorData) -> np.ndarray:
+    """How likely red ground is: redness measured from orbit, plus a model for land under permanent plant cover.
+
+    The satellite only sees soil where some is bare, so its reading counts in proportion to that share.
+    Elsewhere the clue rests on old, acid, clayey soils of warm latitudes, which are red under the green.
+    """
+    model = (
+        _cauchy_band(gd.soil_clay, 22.0, 90.0, 8.0, 0.0)
+        * _cauchy_band(gd.soil_ph, 3.8, 6.1, 0.5, 0.0)
+        * _cauchy_band(np.abs(gd.lat), 0.0, 32.0, 4.0, 0.0)
+    )
+    col = _soil_colour(len(gd.lat))
+    if col is None:
+        return model
+    seen = col["rg_p90"] > 0
+    ratio = 0.8 + 0.0075 * (col["rg_p90"].astype(np.float32) - 1.0)  # red / green reflectance of the reddest tenth
+    redness = np.where(seen, 1.0 / (1.0 + np.exp(-(ratio - 1.50) / 0.06)), 0.0)
+    bare = np.where(col["bare"] > 0, (col["bare"].astype(np.float32) - 1.0) / 254.0, 0.0)
+    trust = 0.15 + 0.85 * bare / (bare + 0.08)
+    return 1.0 - (1.0 - redness * trust) * (1.0 - 0.6 * model)
+
+
 SOIL_SPECS = {
     "terra-rossa": lambda gd: 0.55 * _lith_match(gd, {"sc"}, {"sm"}) + 0.45 * _cauchy_band(gd.soil_clay, 22.0, 75.0, 12.0, 0.1) * _cauchy_band(gd.soil_ph, 6.6, 8.6, 0.9, 0.2),
-    "red-soil": lambda gd: np.maximum(
-        _cauchy_band(gd.soil_clay, 24.0, 85.0, 14.0, 0.15) * _cauchy_band(np.abs(gd.lat), 0.0, 45.0, 8.0, 0.15),
-        0.75 * _lith_match(gd, {"sc", "ss"}, {"sm", "ev"}),
-    ),
+    "red-soil": lambda gd: _red_ground(gd),
     "laterite": lambda gd: _cauchy_band(gd.soil_clay, 25.0, 90.0, 14.0, 0.1) * _cauchy_band(gd.soil_ph, 3.8, 6.2, 0.8, 0.15) * _cauchy_band(np.abs(gd.lat), 0.0, 26.0, 5.0, 0.1),
     "chernozem": lambda gd: _cauchy_band(gd.soil_soc, 24.0, 120.0, 10.0, 0.1) * _cauchy_band(gd.soil_ph, 6.0, 8.3, 0.9, 0.2) * _cauchy_band(gd.elev_relief, 0.0, 180.0, 90.0, 0.2),
     "black-soil": "chernozem",
@@ -704,6 +743,12 @@ class PriorEngine:
         for f in factors:
             raw *= f
         return ClueTerm(f"flora:{key}", f"flora {key}", "bioclimate_flora", ",".join(layers_used), _norm_compat(raw, eps), eps, "observed")
+
+    def clue_plant(self, spec: str) -> ClueTerm:
+        """A recognised plant, scored with its recorded range (plants.py). 'a|b' = one or the other."""
+        s, eps, ps = plants_mod.compat(self.gd, spec)
+        ids = "|".join(p["id"] for p in ps)
+        return ClueTerm(f"plant:{ids}", " or ".join(p["name"] for p in ps), "bioclimate_flora", "plants", s, eps, "observed")
 
     def clue_climate(self, codes_csv: str) -> ClueTerm:
         tokens = [t.strip() for t in codes_csv.split(",") if t.strip()]
@@ -1144,18 +1189,19 @@ class PriorEngine:
 
         # Parse individual clues on board.json
         KEYWORD_MAP = [
-            (r"\b(olive|olivo|olivar)\b", lambda: self.clue_flora("olive")),
+            (r"\b(olives?|olivos?|olivar(?:es)?)\b(?![\s-]*green)", lambda: self.clue_flora("olive")),
             (r"\b(stone pine|pino pi[ñn]onero|aleppo pine|pino carrasco|mediterranean pine)\b", lambda: self.clue_flora("stone-pine")),
-            (r"\b(vineyard|vi[ñn]a|vi[ñn]edo|grapevine)\b", lambda: self.clue_flora("vineyard")),
+            (r"\b(vineyards?|vi[ñn]as?|vi[ñn]edos?|grapevines?)\b", lambda: self.clue_flora("vineyard")),
             (r"\b(young plantation|young orchard|plantaci[óo]n joven|tree guard)\b", lambda: self.clue_flora("orchard-young")),
-            (r"\b(paddy|rice field|arrozal)\b", lambda: self.clue_flora("paddy-rice")),
-            (r"\b(palm|palmera)\b", lambda: self.clue_flora("palm")),
-            (r"\b(eucalyptus|eucalipto)\b", lambda: self.clue_flora("eucalyptus")),
+            (r"\b(padd(?:y|ies)|rice fields?|arrozal(?:es)?)\b", lambda: self.clue_flora("paddy-rice")),
+            (r"\b(palms?|palmeras?)\b", lambda: self.clue_flora("palm")),
+            (r"\b(eucalyptus|eucalypts?|eucaliptos?)\b", lambda: self.clue_flora("eucalyptus")),
             (r"\b(slate|pizarra|esquisto|schist)\b", lambda: self.clue_lithology("slate")),
             (r"\b(limestone|caliza|karst|dolomite)\b", lambda: self.clue_lithology("limestone")),
             (r"\b(granite|granito)\b", lambda: self.clue_lithology("granite")),
             (r"\b(basalt|basalto|lava|tuff|toba volc[áa]nica)\b", lambda: self.clue_lithology("volcanic")),
             (r"\b(terra rossa)\b", lambda: self.clue_soil("terra-rossa")),
+            (r"\b(red (?:soil|earth|dirt)|tierra roja|suelo rojo)\b", lambda: self.clue_soil("red-soil")),
             (r"\b(laterite|laterita)\b", lambda: self.clue_soil("laterite")),
             (r"\b(chernozem|black earth|tierra negra)\b", lambda: self.clue_soil("chernozem")),
             (r"\b(lattice pylon|lattice tower|pilona de celos[íi]a|torre de celos[íi]a)\b", lambda: self.clue_pylon("lattice")),
@@ -1193,8 +1239,17 @@ class PriorEngine:
                     terms.append(t)
                     seen_ids.add(t.id)
                     notes.append(f"{kid} -> {t.id}")
+            # A named plant is scored by its recorded range; its name is then removed so "olive trees" doesn't also fire --flora olive
+            named, rest = plants_mod.find_in_text(txt) if kind in plants_mod.KINDS else ([], txt)
+            for pid in named:
+                t = self.clue_plant(pid)
+                if t.id not in seen_ids:
+                    terms.append(t)
+                    seen_ids.add(t.id)
+                    notes.append(f"{kid} ('{txt[:40]}') -> {t.id}")
             for rx, builder in KEYWORD_MAP:
-                if re.search(rx, txt, flags=re.I):
+                m = re.search(rx, rest, flags=re.I)
+                if m and not plants_mod.negated(rest, m.start()):
                     t = builder()
                     if t.id not in seen_ids:
                         terms.append(t)
@@ -1603,6 +1658,21 @@ class PriorEngine:
             })
         return rows
 
+    def telling_plants(self, ev: dict, top_regions: list[dict], per_side: int = 3, min_ratio: float = 1.5) -> list[dict]:
+        """Recorded plants whose presence would favour region #1 over #2, or the reverse, weighted by where the posterior sits."""
+        if len(top_regions) < 2:
+            return []
+        w = [np.where(r["_mask"], ev["posterior"], 0.0) for r in top_regions[:2]]
+        if min(x.sum() for x in w) <= 0:
+            return []
+        rows = plants_mod.contrast(self.gd, w[0] / w[0].sum(), w[1] / w[1].sum())
+        seen = {pid for t in ev["active_terms"] if t.id.startswith("plant:") for pid in t.id[len("plant:"):].split("|")}
+        out = []
+        for reg, sign in ((top_regions[0], 1), (top_regions[1], -1)):
+            side = [r for r in rows if r["id"] not in seen and math.log(r["ratio"]) * sign >= math.log(min_ratio)][:per_side]
+            out += [{"favours": reg["name"], "id": r["id"], "ratio": round(r["ratio"] ** sign, 2), "look_for": r["look_for"]} for r in side]
+        return out
+
     def expected_information_gain(self, ev: dict, top_regions: list[dict]) -> list[dict]:
         """Compute expected Shannon mutual information (bits) of unobserved tests for separating Region #1 vs Region #2."""
         if len(top_regions) < 2:
@@ -1907,6 +1977,11 @@ def build_terms_from_args(eng: PriorEngine, args) -> tuple[list[ClueTerm], np.nd
             if sub_f.strip():
                 terms.append(eng.clue_flora(sub_f.strip()))
 
+    for pl in getattr(args, "plant", None) or []:
+        for sub_p in pl.split(","):
+            if sub_p.strip():
+                terms.append(eng.clue_plant(sub_p.strip()))
+
     for cl in getattr(args, "climate", None) or []:
         terms.append(eng.clue_climate(cl))
 
@@ -2003,6 +2078,7 @@ def cmd_compute(args) -> dict:
     )
 
     eig = eng.expected_information_gain(ev, primary_regions)
+    telling = eng.telling_plants(ev, primary_regions)
     cells = eng.top_cells(ev, top_n=min(max(args.top, 25), 100))
 
     if args.heatmap:
@@ -2038,6 +2114,7 @@ def cmd_compute(args) -> dict:
         "top_admin1": _clean(top_admin1[: args.top]),
         "top_cells": cells,
         "next_discriminating_clues": eig,
+        "telling_plants": telling,
         "heatmap": str(args.heatmap) if args.heatmap else None,
     }
 
@@ -2088,6 +2165,10 @@ def cmd_compute(args) -> dict:
         for d in eig[:4]:
             print(f"  +{d['expected_info_bits']:.3f} bits  [{d['test']}] {d['how']}")
             print(f"               #1 {d['expect_in_top1']}  |  #2 {d['expect_in_top2']}")
+    if telling:
+        print("\nPlants that would separate them if you can see one (not seeing it proves nothing; `plants.py show <id>`):")
+        for t in telling:
+            print(f"  ×{t['ratio']:.1f} for {t['favours']}: {t['id']}: {t['look_for']}")
     if args.out:
         print(f"\n-> {args.out}")
     if args.heatmap:
@@ -2153,6 +2234,7 @@ def cmd_inspect(args) -> None:
 def cmd_catalog(_args) -> None:
     print("Supported clue flags & vocabulary:")
     print("  --flora:       " + ", ".join(sorted(FLORA_SPECS)))
+    print("  --plant:       a species or genus you recognise: `plants.py list` (measured ranges; prefer it to --flora)")
     print("  --phenology:   " + ", ".join([*season_mod.CUES, "dormant-vines-orchard"]))
     print("  --relief:      " + ", ".join(RELIEF_SPECS))
     print("  --lithology:   " + ", ".join(sorted(LITH_SPECS)))
@@ -2179,6 +2261,7 @@ def _add_compute_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--pattern", action="append", help="pattern id from patterns.py (repeatable or comma-separated)")
     p.add_argument("--official", action="store_true", help="official/public signage for script patterns")
     p.add_argument("--flora", action="append", help="vegetation/crop form (see `prior.py catalog`)")
+    p.add_argument("--plant", action="append", help="recognised plant id from `plants.py list` (repeatable; 'a|b' = one or the other)")
     p.add_argument("--climate", action="append", help="Koppen-Geiger class or prefix (e.g. Csa,Csb or Cs)")
     p.add_argument("--month", type=int, choices=range(1, 13), help="capture month 1..12")
     p.add_argument("--date", help="capture date YYYY-MM-DD")
