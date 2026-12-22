@@ -82,6 +82,28 @@ class TimeClueTests(unittest.TestCase):
         self.assertEqual(tmc.nearest_zones(40.42, -3.70, 1)[0][0], "Europe/Madrid")
 
     @unittest.skipUnless(tmc.zones(), "no zone table on this system")
+    def test_gps_zone_flags_a_local_time_the_clock_change_makes_ambiguous_or_impossible(self):
+        # 02:30 on 2024-10-27 happened twice in Madrid (+02:00, then +01:00); 02:30 on 2024-03-31 never happened.
+        r = tmc.resolve_utc({"time": {"original": "2024:10:27 02:30:00"}, "gps_wgs84": [40.42, -3.70]})
+        self.assertEqual(r["offset_source"], "gps-zone")
+        self.assertEqual(r["offset_ambiguous"], ["+02:00", "+01:00"])
+        self.assertTrue(any("ambiguous" in n and "2024-10-27T01:30:00+00:00" in n for n in r["notes"]), r["notes"])
+        r = tmc.resolve_utc({"time": {"original": "2024:03:31 02:30:00"}, "gps_wgs84": [40.42, -3.70]})
+        self.assertTrue(any("does not exist" in n for n in r["notes"]), r["notes"])
+        # Lord Howe Island moves its clock by 30 minutes: 01:30 on 2024-04-07 happened at +11:00 and at +10:30
+        r = tmc.resolve_utc({"time": {"original": "2024:04:07 01:45:00"}, "gps_wgs84": [-31.55, 159.08]})
+        self.assertEqual(r.get("zone"), "Australia/Lord_Howe")
+        self.assertEqual(r["offset_ambiguous"], ["+11:00", "+10:30"])
+
+    @unittest.skipUnless(tmc.zones(), "no zone table on this system")
+    def test_gps_zone_ordinary_times_are_unchanged(self):
+        r = tmc.resolve_utc({"time": {"original": "2024:10:27 12:00:00"}, "gps_wgs84": [40.42, -3.70]})
+        self.assertNotIn("offset_ambiguous", r)
+        self.assertEqual(r["utc"], "2024-10-27T11:00:00+00:00")
+        r = tmc.resolve_utc({"time": {"original": "2024:08:15 12:00:00"}, "gps_wgs84": [27.70, 85.32]})   # Kathmandu, +05:45
+        self.assertEqual((r["offset"], r["utc"]), ("+05:45", "2024-08-15T06:15:00+00:00"))
+
+    @unittest.skipUnless(tmc.zones(), "no zone table on this system")
     def test_resolve_utc_sources(self):
         r = tmc.resolve_utc({"time": {"original": "2024:08:15 16:20:11", "offset_original": "+02:00"}})
         self.assertEqual((r["offset"], r["offset_source"], r["utc"]), ("+02:00", "exif", "2024-08-15T14:20:11+00:00"))
@@ -183,6 +205,17 @@ class TextClueTests(unittest.TestCase):
         self.assertEqual(k[("language", "Polish")]["countries"], ["PL"])
         k = self.kinds([item("Hauptstraße 5")])
         self.assertTrue(any(c[0] == "street-word" and "German" in c[1] for c in k))
+
+    def test_sign_phrases_survive_glued_ocr(self):
+        # OCR of u2.jpg read a banner as one word: the spaced street-word rules saw nothing and the board got 0 clues
+        for text in ("PORTESOBERTES", "PORTES OBERTES", "Portes obertes Llar d'Infants"):
+            k = self.kinds([item(text)])
+            self.assertTrue(any(c[0] == "sign-phrase" and "Catalan" in c[1] for c in k), text)
+        k = self.kinds([item("PORTESOBERTES")])
+        sp = next(v for key, v in k.items() if key[0] == "sign-phrase")
+        self.assertEqual(sp["countries"], ["ES", "AD"])
+        for text in ("OPEN HOUSE", "Gate B12", "Navigate", "SORTIE DE SECOURS"):
+            self.assertFalse(any(c[0] == "sign-phrase" for c in self.kinds([item(text)])), text)
 
     def test_no_false_clues_from_ordinary_text(self):
         # Prices, times, dates, English words and abbreviations that earlier versions read as phones, domains, streets or money

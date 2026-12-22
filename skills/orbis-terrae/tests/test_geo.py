@@ -106,5 +106,58 @@ class NegativeCoordinateCli(unittest.TestCase):
         self.assertIn("bearing=", _cli("bearing", "-1.4,-48.5", "-1.5,-48.6"))
 
 
+class AnchorWithoutPixel(unittest.TestCase):
+    """`frame --anchor A:lat,lon` without :px= ended in KeyError: 'px' (KNOWN_LIMITS §3.5)."""
+
+    def _err(self, *argv: str) -> str:
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+            _cli(*argv)
+        self.assertEqual(cm.exception.code, 2)
+        return err.getvalue()
+
+    def test_missing_px_is_a_usage_error_that_names_px(self):
+        msg = self._err("frame", "--at", "22.60,114.10", "--anchor", "A:22.61,114.05", "--width", "1080", "--hfov", "60",
+                        "--pt", "B:22.62,114.06")
+        self.assertIn("px=", msg)
+
+    def test_malformed_anchor_field_is_a_usage_error(self):
+        msg = self._err("frame", "--at", "22.60,114.10", "--anchor", "A:22.61,114.05:1000", "--width", "1080", "--hfov", "60",
+                        "--pt", "B:22.62,114.06")
+        self.assertIn("--anchor", msg)
+
+    def test_anchor_with_px_still_works(self):
+        out = _cli("frame", "--at", "22.60,114.10", "--anchor", "A:22.61,114.05:px=540", "--width", "1080", "--hfov", "60",
+                   "--pt", "B:22.62,114.06")
+        self.assertIn("P1", out)
+
+
+class MalformedCliValues(unittest.TestCase):
+    """--pt without coordinates, --hfov a:b:c, --range 100, --align without ':' and --sight without '@' ended in tracebacks."""
+
+    def test_each_malformed_value_names_its_option(self):
+        cases = [
+            (["frame", "--at", "1,2", "--heading", "0", "--width", "100", "--pt", "A"], "--pt"),
+            (["frame", "--at", "1,2", "--heading", "0", "--width", "100", "--hfov", "12:70:5", "--pt", "A:1.1,2"], "--hfov"),
+            (["frame", "--at", "1,2", "--heading", "0", "--width", "100", "--hfov", "wide", "--pt", "A:1.1,2"], "--hfov"),
+            (["line", "--near", "1,2", "--far", "1.1,2", "--range", "100"], "--range"),
+            (["intersect", "--align1", "1,2", "--sight2", "1,3@0"], "--align1"),
+            (["intersect", "--sight1", "1,2", "--sight2", "1,3@0"], "--sight1"),
+            (["intersect", "--sight1", "1,2@north", "--sight2", "1,3@0"], "--sight1"),
+        ]
+        for argv, opt in cases:
+            with self.subTest(argv=" ".join(argv)):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as cm:
+                    _cli(*argv)
+                self.assertEqual(cm.exception.code, 2, err.getvalue())
+                self.assertIn(opt, err.getvalue())
+
+    def test_valid_forms_still_work(self):
+        self.assertIn("P1", _cli("frame", "--at", "1,2", "--heading", "0", "--width", "100", "--hfov", "12:70", "--pt", "A:1.1,2"))
+        self.assertTrue(_cli("line", "--near", "1,2", "--far", "1.1,2", "--range", "0:500"))
+        self.assertIn("point", _cli("intersect", "--sight1", "1,2.01@90", "--sight2", "1.01,2@0"))
+
+
 if __name__ == "__main__":
     unittest.main()
