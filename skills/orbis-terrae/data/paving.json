@@ -1,0 +1,870 @@
+{
+ "_meta": {
+  "kind": "paving",
+  "count": 21,
+  "fetched": "2026-12-22",
+  "source": [
+   "Web pages named per entry, read 2026-12-22",
+   "Street View panoramas named in refs, looked at one by one 2026-12-22"
+  ],
+  "license": "Facts compiled in our own words; no images copied. refs are pointers rendered on demand",
+  "note": "Ground designs, covers and street-name plates. Same schema as patterns.json plus `places` (where the design is laid: starting areas, never the only ones) and `refs` (Street View views that show it). patterns.py merges these entries; an id that also exists in patterns.json is taken from there.",
+  "categories": {
+   "floors": "floor and pavement surfaces: tile patterns, mosaics, paving",
+   "covers": "manhole covers and drain grates",
+   "streetnames": "street-name plates and tiles"
+  }
+ },
+ "patterns": [
+  {
+   "id": "floor-wave-mosaic",
+   "category": "floors",
+   "name": "Black-and-white wave mosaic (Portuguese pavement)",
+   "look_for": "Small irregular black and white stones forming wide parallel waves. In Copacabana the bands are several metres long",
+   "countries": [
+    "BR",
+    "PT",
+    "MO"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Large waves along a beach promenade → Copacabana (Avenida Atlântica, Rio de Janeiro); waves filling a square → Rossio (Lisbon) or Senado Square (Macau)",
+   "counterexamples": "Portuguese pavement is copied in other former Portuguese colonies, Spain, Gibraltar and the USA (Hayward); printed or tiled wave copies in shops and hotels",
+   "compare": "Copacabana promenade wave pavement",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Portuguese_pavement"
+   ],
+   "places": [
+    {
+     "name": "Copacabana, Rio de Janeiro",
+     "country": "BR",
+     "lat": -22.9711,
+     "lon": -43.1823,
+     "radius_km": 2.5
+    },
+    {
+     "name": "Rossio, Lisbon",
+     "country": "PT",
+     "lat": 38.7139,
+     "lon": -9.1394,
+     "radius_km": 0.3
+    },
+    {
+     "name": "Senado Square, Macau",
+     "country": "MO",
+     "lat": 22.1936,
+     "lon": 113.5396,
+     "radius_km": 0.4
+    }
+   ],
+   "refs": [
+    {
+     "pano": "d7vXn_rPRt1CxYxj0ZX9hQ",
+     "lat": -22.970585,
+     "lon": -43.182893,
+     "heading": 140,
+     "pitch": -14,
+     "fov": 35,
+     "box": [
+      0,
+      0.33,
+      1,
+      0.72
+     ],
+     "place": "Copacabana"
+    },
+    {
+     "pano": "PSXNeS8R6BITZoVQ6jEf5A",
+     "lat": 22.193541,
+     "lon": 113.539535,
+     "heading": 47,
+     "pitch": -16,
+     "fov": 45,
+     "box": [
+      0,
+      0.42,
+      1,
+      0.85
+     ],
+     "place": "Macau"
+    }
+   ]
+  },
+  {
+   "id": "floor-ipanema-loops",
+   "category": "floors",
+   "name": "Ipanema–Leblon mosaic: rounded white cells in a black lattice",
+   "look_for": "Black and white small-stone mosaic of interlocking rounded blocks and rings in regular rows, not waves",
+   "countries": [
+    "BR"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Rio de Janeiro: promenade and sidewalks of Ipanema and Leblon. Seen on Street View at four separate points there, none in Copacabana",
+   "counterexamples": "Copacabana, a few hundred metres east, has waves instead; the design is copied on souvenirs and in private courtyards",
+   "compare": "Ipanema calçadão pavement pattern",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Portuguese_pavement"
+   ],
+   "places": [
+    {
+     "name": "Ipanema, Rio de Janeiro",
+     "country": "BR",
+     "lat": -22.9866,
+     "lon": -43.205,
+     "radius_km": 1.5
+    },
+    {
+     "name": "Leblon, Rio de Janeiro",
+     "country": "BR",
+     "lat": -22.9868,
+     "lon": -43.22,
+     "radius_km": 1.0
+    }
+   ],
+   "refs": [
+    {
+     "pano": "vjdmh5nTrR0j6HCVkHREMA",
+     "lat": -22.9866,
+     "lon": -43.204993,
+     "heading": 183,
+     "pitch": -13,
+     "fov": 35,
+     "box": [
+      0,
+      0.55,
+      1,
+      0.9
+     ],
+     "place": "Ipanema"
+    },
+    {
+     "pano": "2UY10qXE5TMtnGpr81izaQ",
+     "lat": -22.986809,
+     "lon": -43.220003,
+     "heading": 173,
+     "pitch": -14,
+     "fov": 35,
+     "box": [
+      0,
+      0.55,
+      1,
+      0.9
+     ],
+     "place": "Leblon"
+    }
+   ]
+  },
+  {
+   "id": "floor-sao-paulo-map",
+   "category": "floors",
+   "name": "São Paulo sidewalk: stylized map of the state",
+   "look_for": "Black, white (and grey) square cement tiles or small stones that repeat an angular, stepped outline: the simplified map of São Paulo state",
+   "countries": [
+    "BR"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "City of São Paulo: a municipal standard since the late 1960s, first on Rua da Consolação; many stretches have been replaced with concrete",
+   "counterexamples": "Other angular two-tone hydraulic tiles; the tile is sold for private patios elsewhere in Brazil",
+   "compare": "piso paulista calçada mapa São Paulo",
+   "sources": [
+    "https://jornal.usp.br/?p=961723"
+   ],
+   "places": [
+    {
+     "name": "São Paulo centre",
+     "country": "BR",
+     "lat": -23.5475,
+     "lon": -46.65,
+     "radius_km": 5
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "floor-curitiba-petit-pave",
+   "category": "floors",
+   "name": "Curitiba petit-pavé: large geometric or pine-nut motifs",
+   "look_for": "Black basalt and white limestone small-stone mosaic with large circles, diamonds, Indigenous motifs or stylized pinhão (Araucaria pine nut)",
+   "countries": [
+    "BR"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Curitiba (Paraná): Rua XV de Novembro, Praça Eufrásio Correia and surrounding centre",
+   "counterexamples": "Other Brazilian and Portuguese cities lay the same stones with other drawings: without the motif this is only Portuguese pavement",
+   "compare": "Curitiba petit pavé pinhão calçada",
+   "sources": [
+    "https://www.curitiba.pr.gov.br/noticias/calceteiros-formam-o-mosaico-em-petit-pave-da-praca-eufrasio-correia/85338",
+    "https://en.wikipedia.org/wiki/Portuguese_pavement"
+   ],
+   "places": [
+    {
+     "name": "Curitiba centre",
+     "country": "BR",
+     "lat": -25.4305,
+     "lon": -49.2712,
+     "radius_km": 1.5
+    }
+   ],
+   "refs": [
+    {
+     "pano": "OWieTo4wiNDr8h_C-8RSsA",
+     "lat": -25.430396,
+     "lon": -49.270837,
+     "heading": 259,
+     "pitch": -35,
+     "fov": 60,
+     "box": [
+      0.1,
+      0.4,
+      1,
+      1
+     ],
+     "place": "Rua XV, Curitiba"
+    }
+   ]
+  },
+  {
+   "id": "floor-calcada-portuguesa",
+   "category": "floors",
+   "name": "Portuguese pavement (calçada): black-and-white stone mosaic",
+   "look_for": "Sidewalk of small irregular pale limestone cubes, plain or with black figures",
+   "countries": [
+    "PT"
+   ],
+   "also": [
+    "BR",
+    "MO",
+    "CV",
+    "AO"
+   ],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "",
+   "counterexamples": "Spain (Olivença), Asunción, Gibraltar and Hayward (USA) have some; Prague and Berlin mosaics use more regular cubes",
+   "compare": "calçada portuguesa",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Portuguese_pavement"
+   ],
+   "places": [
+    {
+     "name": "Lisbon",
+     "country": "PT",
+     "lat": 38.711,
+     "lon": -9.14,
+     "radius_km": 5
+    },
+    {
+     "name": "Porto",
+     "country": "PT",
+     "lat": 41.148,
+     "lon": -8.611,
+     "radius_km": 3
+    }
+   ],
+   "refs": [
+    {
+     "pano": "dhZZgDHWzsTajiCixZyWIQ",
+     "lat": 38.710623,
+     "lon": -9.14192,
+     "heading": 258,
+     "pitch": -18,
+     "fov": 40,
+     "box": [
+      0.3,
+      0.4,
+      1,
+      1
+     ],
+     "place": "Lisbon"
+    }
+   ]
+  },
+  {
+   "id": "floor-panot-flower",
+   "category": "floors",
+   "name": "Barcelona panot flower tile",
+   "look_for": "Grey 20 × 20 cm cement tile with one incised flower: five circles, no drainage channels to the edges",
+   "countries": [
+    "ES"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Barcelona, first the Eixample (from 1907); tiles are 20 cm",
+   "counterexamples": "Bilbao's tile looks alike but is 30 cm with four rosettes and channels; souvenirs and private patios",
+   "compare": "panot flor Barcelona",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Panot",
+    "https://www.directoalpaladar.com/viajes/esta-razon-que-suelo-bilbao-se-parece-mucho-al-barcelona-historia-dos-ciudades-losetas"
+   ],
+   "places": [
+    {
+     "name": "Eixample, Barcelona",
+     "country": "ES",
+     "lat": 41.3917,
+     "lon": 2.1649,
+     "radius_km": 3
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "floor-bilbao-rosette",
+   "category": "floors",
+   "name": "Bilbao rosette tile",
+   "look_for": "Grey 30 × 30 cm cement tile with the flower repeated four times and straight channels joining the flowers (drainage)",
+   "countries": [
+    "ES"
+   ],
+   "also": [
+    "AR",
+    "GQ"
+   ],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Bilbao and other towns in northern Spain",
+   "counterexamples": "Exported to other Spanish cities, Equatorial Guinea and South America; Barcelona's flower tile is 20 cm with a single flower",
+   "compare": "baldosa de Bilbao",
+   "sources": [
+    "https://es.hispanopedia.com/wiki/Baldosa_de_Bilbao",
+    "https://www.directoalpaladar.com/viajes/esta-razon-que-suelo-bilbao-se-parece-mucho-al-barcelona-historia-dos-ciudades-losetas"
+   ],
+   "places": [
+    {
+     "name": "Bilbao",
+     "country": "ES",
+     "lat": 43.262,
+     "lon": -2.935,
+     "radius_km": 4
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "floor-gaudi-hexagon",
+   "category": "floors",
+   "name": "Gaudí hexagonal tile",
+   "look_for": "Hexagonal grey (originally green) tiles with shallow marine relief that joins across tiles; from a distance a plain hexagon grid",
+   "countries": [
+    "ES"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "weak",
+   "within": "Barcelona: Passeig de Gràcia (repaved with them in 1997)",
+   "counterexamples": "Plain hexagonal concrete pavers without relief are common worldwide: without the relief use only as a plain clue",
+   "compare": "Passeig de Gràcia hexagonal tile Gaudí",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Panot"
+   ],
+   "places": [
+    {
+     "name": "Passeig de Gràcia, Barcelona",
+     "country": "ES",
+     "lat": 41.393,
+     "lon": 2.1636,
+     "radius_km": 0.8
+    }
+   ],
+   "refs": [
+    {
+     "pano": "jyg13y5kvVBIO7_8qUM6ug",
+     "lat": 41.393033,
+     "lon": 2.163562,
+     "heading": 47,
+     "pitch": -33,
+     "fov": 45,
+     "box": [
+      0,
+      0.25,
+      1,
+      1
+     ],
+     "place": "Passeig de Gràcia"
+    }
+   ]
+  },
+  {
+   "id": "floor-sampietrini",
+   "category": "floors",
+   "name": "Roman sampietrini: dark square cobbles",
+   "look_for": "Dark grey to black square stones with rounded tops and wide joints, laid in arcs or diagonal rows over whole streets and squares",
+   "countries": [
+    "IT"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "weak",
+   "within": "Rome above all; also common in central and southern Italy, including the historic centre of Naples",
+   "counterexamples": "Dark setts laid in arcs are used all over Europe (Prague, Porto, Paris, Brussels): colour and wide joints separate them only weakly",
+   "compare": "sampietrini Roma",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Sampietrini",
+    "https://www.ilpost.it/2024/03/21/sindaco-napoli-sanpietrini/"
+   ],
+   "places": [
+    {
+     "name": "Rome historic centre",
+     "country": "IT",
+     "lat": 41.899,
+     "lon": 12.476,
+     "radius_km": 3
+    },
+    {
+     "name": "Naples historic centre",
+     "country": "IT",
+     "lat": 40.848,
+     "lon": 14.254,
+     "radius_km": 2
+    }
+   ],
+   "refs": [
+    {
+     "pano": "tBcc-pJKPItWcr1EByzc5Q",
+     "lat": 41.889676,
+     "lon": 12.469308,
+     "heading": 63,
+     "pitch": -32,
+     "fov": 50,
+     "box": [
+      0.3,
+      0.5,
+      1,
+      1
+     ],
+     "place": "Trastevere"
+    },
+    {
+     "pano": "Xv_Edl0BdzgX8IPWlli3_Q",
+     "lat": 41.899117,
+     "lon": 12.473119,
+     "heading": 13,
+     "pitch": -32,
+     "fov": 50,
+     "box": [
+      0,
+      0.1,
+      0.75,
+      1
+     ],
+     "place": "Piazza Navona"
+    }
+   ]
+  },
+  {
+   "id": "floor-berlin-pigbelly",
+   "category": "floors",
+   "name": "Berlin sidewalk: big granite slabs between bands of tiny cubes",
+   "look_for": "A walking lane of large thick granite slabs (often laid diagonally) with strips of about 5 cm grey stone cubes on both sides",
+   "countries": [
+    "DE"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Berlin (the slabs are called Schweinebäuche, the cubes Bernburger Mosaik)",
+   "counterexamples": "Other German and Polish cities combine slabs and small cubes too: the irregular thick granite slabs are what matters",
+   "compare": "Berlin Gehweg Schweinebauch Bernburger Mosaik",
+   "sources": [
+    "https://needleberlin.com/2023/11/06/the-story-of-berlins-sidewalks/"
+   ],
+   "places": [
+    {
+     "name": "Berlin",
+     "country": "DE",
+     "lat": 52.51,
+     "lon": 13.4,
+     "radius_km": 12
+    }
+   ],
+   "refs": [
+    {
+     "pano": "iXvJnii18ccZClDUw6nFNA",
+     "lat": 52.48853,
+     "lon": 13.390957,
+     "heading": 323,
+     "pitch": -33,
+     "fov": 55,
+     "box": [
+      0,
+      0,
+      1,
+      1
+     ],
+     "place": "Kreuzberg, Berlin"
+    }
+   ]
+  },
+  {
+   "id": "floor-prague-mosaic",
+   "category": "floors",
+   "name": "Prague mosaic: small cubes in squares, checks and frames",
+   "look_for": "About 6 cm limestone cubes, blue-grey and white (sometimes pink), laid as chessboards, framed squares or diamonds along the sidewalk",
+   "countries": [
+    "CZ"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Prague; roads beside it have larger granite or quartzite setts",
+   "counterexamples": "Other Czech and Central European towns lay similar mosaics; Portuguese pavement uses less regular stones and freer drawings",
+   "compare": "pražská mozaika chodník",
+   "sources": [
+    "https://prague.eu/en/seventy-with-a-lady-dragons-and-stars/"
+   ],
+   "places": [
+    {
+     "name": "Prague",
+     "country": "CZ",
+     "lat": 50.08,
+     "lon": 14.43,
+     "radius_km": 5
+    }
+   ],
+   "refs": [
+    {
+     "pano": "sG2p_TohYCAPbSPM7koQTQ",
+     "lat": 50.079911,
+     "lon": 14.429826,
+     "heading": 43,
+     "pitch": -13,
+     "fov": 35,
+     "box": [
+      0,
+      0.33,
+      0.45,
+      0.62
+     ],
+     "place": "Wenceslas area, Prague"
+    },
+    {
+     "pano": "08CuAC_uG3z5IA5dYlyxxw",
+     "lat": 50.076042,
+     "lon": 14.443908,
+     "heading": 90,
+     "pitch": -13,
+     "fov": 35,
+     "box": [
+      0.15,
+      0.5,
+      0.6,
+      0.9
+     ],
+     "place": "Vinohrady, Prague"
+    }
+   ]
+  },
+  {
+   "id": "floor-clinker-brick-paving",
+   "category": "floors",
+   "name": "Brick (clinker) paving laid in herringbone",
+   "look_for": "Whole residential streets paved with narrow baked bricks, often herringbone on the road, with 30 × 30 cm grey concrete slabs on the sidewalk",
+   "countries": [
+    "NL"
+   ],
+   "also": [
+    "BE",
+    "DE"
+   ],
+   "against": [],
+   "closed": false,
+   "strength": "weak",
+   "within": "",
+   "counterexamples": "Brick paving also appears in northern Germany, Belgium, old US districts and modern malls everywhere",
+   "compare": "klinkers straat stoeptegels",
+   "sources": [
+    "https://www.mbi.nl/en/knowledge-base/pavement-laying",
+    "https://infinitelexicon.pages.dev/Stoeptegels"
+   ],
+   "places": [
+    {
+     "name": "Amsterdam",
+     "country": "NL",
+     "lat": 52.37,
+     "lon": 4.89,
+     "radius_km": 6
+    }
+   ],
+   "refs": [
+    {
+     "pano": "9vdZ7BX_VTohOf2MUH_dfw",
+     "lat": 52.366215,
+     "lon": 4.898055,
+     "heading": 145,
+     "pitch": -30,
+     "fov": 50,
+     "box": [
+      0.1,
+      0.3,
+      1,
+      0.95
+     ],
+     "place": "Amsterdam centre"
+    }
+   ]
+  },
+  {
+   "id": "floor-tactile-yellow",
+   "category": "floors",
+   "name": "Yellow tactile paving along ordinary sidewalks",
+   "look_for": "Lines of bright yellow blocks with raised bars or dots running along the sidewalk for whole blocks, not only at crossings",
+   "countries": [
+    "JP"
+   ],
+   "also": [
+    "KR",
+    "CN",
+    "IN"
+   ],
+   "against": [],
+   "closed": false,
+   "strength": "weak",
+   "within": "",
+   "counterexamples": "Stations, airports and crossings use yellow blocks almost everywhere; grey or metal versions exist in Japan too",
+   "compare": "点字ブロック 歩道",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Tactile_paving"
+   ],
+   "places": [],
+   "refs": []
+  },
+  {
+   "id": "floor-tactile-red-blister",
+   "category": "floors",
+   "name": "Red blister tactile paving at crossings",
+   "look_for": "Dark red slabs with a square grid of flat-topped domes at a signal or zebra crossing; buff or grey ones at crossings without control",
+   "countries": [
+    "GB"
+   ],
+   "also": [
+    "IE"
+   ],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "",
+   "counterexamples": "Many British sites ignore the colour rule; red domed ramps are also common in the USA (cast, with truncated domes, on the kerb ramp)",
+   "compare": "UK red blister paving crossing",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Tactile_paving"
+   ],
+   "places": [],
+   "refs": []
+  },
+  {
+   "id": "floor-stolperstein",
+   "category": "floors",
+   "name": "Stolperstein brass memorial cube",
+   "look_for": "A 10 cm brass-topped cube set flush in the sidewalk with engraved lines, often starting HIER WOHNTE",
+   "countries": [
+    "DE"
+   ],
+   "also": [
+    "AT",
+    "NL",
+    "IT",
+    "CZ",
+    "BE",
+    "FR",
+    "HU"
+   ],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Read the text: the name leads to an exact address in the city's Stolpersteine list",
+   "counterexamples": "Laid in 31 European countries; the language of the inscription tells which",
+   "compare": "Stolperstein",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Stolperstein",
+    "https://en.wikipedia.org/wiki/List_of_places_with_stolpersteine",
+    "https://www.stolpersteine.eu/en/information/facts-and-figures"
+   ],
+   "places": [],
+   "refs": []
+  },
+  {
+   "id": "floor-new-orleans-tiles",
+   "category": "floors",
+   "name": "Blue-and-white street-name tiles set in the sidewalk",
+   "look_for": "Street name spelled with white square tiles with blue letters, set in the concrete at the corner",
+   "countries": [
+    "US"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "New Orleans, Louisiana (installed mostly 1894–1930)",
+   "counterexamples": "Other US cities had some street tiles, none as widespread; replicas are sold as house decoration",
+   "compare": "New Orleans street tiles",
+   "sources": [
+    "https://64parishes.org/new-orleans-street-tiles"
+   ],
+   "places": [
+    {
+     "name": "New Orleans",
+     "country": "US",
+     "lat": 29.955,
+     "lon": -90.075,
+     "radius_km": 8
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "floor-blue-cobbles-san-juan",
+   "category": "floors",
+   "name": "Blue-tinted cobblestone streets",
+   "look_for": "Narrow streets paved with smooth, blue-grey glossy blocks between low colourful houses",
+   "countries": [
+    "PR"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Old San Juan",
+   "counterexamples": "Wet or shaded dark cobbles look blue in any photo; check the white balance first",
+   "compare": "Old San Juan blue cobblestones adoquines",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Old_San_Juan"
+   ],
+   "places": [
+    {
+     "name": "Old San Juan",
+     "country": "PR",
+     "lat": 18.4655,
+     "lon": -66.1165,
+     "radius_km": 1
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "cover-japan-illustrated",
+   "category": "covers",
+   "name": "Illustrated Japanese manhole cover",
+   "look_for": "Round cast-iron cover with a local picture (castle, flower, mascot, festival), sometimes painted, with kana or kanji",
+   "countries": [
+    "JP"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "About 95% of municipalities have their own design: search the picture (\"マンホール\" + what it shows) to get the town",
+   "counterexamples": "Souvenir or exhibition covers; collaboration covers with anime characters may stand outside their usual town",
+   "compare": "マンホール デザイン <motif>",
+   "sources": [
+    "https://atlasobscura.com/articles/japanese-manhole-covers"
+   ],
+   "places": [],
+   "refs": []
+  },
+  {
+   "id": "cover-spqr",
+   "category": "covers",
+   "name": "S.P.Q.R. cast on covers and drains",
+   "look_for": "Letters SPQR on iron covers, drain grates or fountains",
+   "countries": [
+    "IT"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Rome. Variants name other towns: SPQB Benevento, SPQC Catania",
+   "counterexamples": "Film sets, restaurants and ancient-Rome theme decoration abroad",
+   "compare": "tombino SPQR Roma",
+   "sources": [
+    "https://en.wikipedia.org/wiki/SPQR"
+   ],
+   "places": [
+    {
+     "name": "Rome",
+     "country": "IT",
+     "lat": 41.899,
+     "lon": 12.476,
+     "radius_km": 12
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "streetname-paris-blue-green",
+   "category": "streetnames",
+   "name": "Paris street plate: blue enamel with green frame",
+   "look_for": "Blue rectangular plate, white capitals, green border, rounded top with the arrondissement number (\"6e Arrt\")",
+   "countries": [
+    "FR"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Paris; the number gives the arrondissement",
+   "counterexamples": "Other French towns copy the blue plate with the green frame, normally without the arrondissement; souvenir plates everywhere",
+   "compare": "plaque de rue Paris",
+   "sources": [
+    "https://frenchmoments.eu/street-name-plaques-of-paris/"
+   ],
+   "places": [
+    {
+     "name": "Paris",
+     "country": "FR",
+     "lat": 48.8566,
+     "lon": 2.3522,
+     "radius_km": 6
+    }
+   ],
+   "refs": []
+  },
+  {
+   "id": "streetname-madrid-ceramic",
+   "category": "streetnames",
+   "name": "Madrid illustrated ceramic street sign",
+   "look_for": "Hand-painted glazed tiles with a scene that illustrates the street name, and the name below",
+   "countries": [
+    "ES"
+   ],
+   "also": [],
+   "against": [],
+   "closed": false,
+   "strength": "medium",
+   "within": "Madrid centre (about 1,500 signs made in 1992 by Alfredo Ruiz de Luna)",
+   "counterexamples": "Toledo, Talavera, Seville and other Spanish towns also have ceramic street names, usually without a scene",
+   "compare": "placa calle cerámica Madrid Ruiz de Luna",
+   "sources": [
+    "https://ceramicartsnetwork.org/ceramics-monthly/ceramics-monthly-article/Clay-Culture-Madrid-s-Street-Signs-271950"
+   ],
+   "places": [
+    {
+     "name": "Madrid centre",
+     "country": "ES",
+     "lat": 40.4155,
+     "lon": -3.7074,
+     "radius_km": 1.5
+    }
+   ],
+   "refs": []
+  }
+ ]
+}
