@@ -26,6 +26,13 @@ Compact global 0.25° × 0.25° gridded covariates (`geoprior_025.npz` + `meta.j
 | **Admin, Urban, Population, Timezones & Coast** | `country_id`, `admin1_id`, `tz_offset_q`, `coast_km`, `pop_log` | *Natural Earth 1:10m Cultural & Physical* (`https://naciscdn.org/naturalearth/10m/`) | 1:10m vector | 2026-12-13 | CC0 1.0 Public Domain |
 | **Road Conventions & Street Imagery Tier** | Runtime join via `country_id` + `sv_tier` | `data/patterns.json`, `data/driving_side.json`, `regions/*/region.json`, and Wikipedia *Coverage of Google Street View* | Country / Admin1 | 2026-12-13 | MIT / CC BY-SA 4.0 |
 
+Two more files, built by `tools/build_nature_layers.py` (constants and formula in its header):
+
+| File | Content | Upstream | Fetched | License |
+|---|---|---|---|---|
+| `plants_050.npz` | Per plant of `data/plants.json`, on 0.5° cells: suitability (0–255) and log count of records | GBIF.org occurrence snapshot 2026-12-01 (`https://doi.org/10.15468/dl.kbnnz3`, public S3 `gbif-open-data-us-east-1`): 549.6 million vascular-plant records with coordinates; 1 of 10,140 files was missing upstream | 2026-12-22 | Aggregated counts; records are CC0, CC BY and CC BY-NC: cite GBIF |
+| `soilcolor_025.npz` | Colour of the bare ground (red/green median and 90th percentile, green/blue, brightness, bare share) | ESA WorldCover Sentinel-2 RGB+NIR annual composite 2021 v200 (public S3 `esa-worldcover-s2`), smallest overview, latitudes up to 66° N | 2026-12-22 | CC BY 4.0: "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium" |
+
 ## Rejected / Excluded Sources
 
 - **WorldClim v2.1**: Rejected due to non-commercial restriction (`worldclim.org` prohibits redistribution and commercial use without permission).
