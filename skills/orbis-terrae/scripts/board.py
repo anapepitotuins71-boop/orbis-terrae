@@ -1684,6 +1684,53 @@ def cmd_pattern(args, p: Path) -> None:
     _save(p, b)
 
 
+def cmd_plant(args, p: Path) -> None:
+    """Recognised plants (plants.py) → one observed clue each + country evidence from the recorded ranges. Same rules as patterns:
+    each ratio and the product of all plant clues per country stay within the observed cap, and nothing is excluded, because a
+    plant grows wherever somebody planted it. Re-running an id updates its clue."""
+    import plants
+    import patterns
+    b = _load(p)
+    cap = LR_CAP["observed"]
+    for pid in dict.fromkeys(plants.get(i)["id"] for i in args.ids):
+        pl = plants.get(pid)
+        kid = next((k for k, c in b["clues"].items() if c.get("kind") == "plant" and c["text"].startswith(f"plant {pid}:")), None)
+        if kid:
+            if args.file:
+                b["clues"][kid]["file"] = args.file
+        else:
+            kid = f"K{len(b['clues']) + 1}"
+            b["clues"][kid] = {"text": f"plant {pid}: {pl['name']}", "kind": "plant", "status": "observed",
+                               "file": args.file or "", "source": args.source or "", "used": False}
+        table, other = plants.country_lr(pid)
+        strong = [cc for cc, lr in sorted(table.items(), key=lambda kv: -kv[1]) if lr >= 2]
+        if len(strong) <= args.add_max:
+            for cc in strong:
+                if not _country_cand(b, cc):
+                    _ensure(b, "country", patterns.country_name(cc), None, cc, None, f"from plant {pid}")
+        same = {k for k, c in b["clues"].items() if k != kid and c.get("kind") == "plant"}
+        touched = []
+        for k, c in b["candidates"].items():
+            if c["level"] != "country" or c.get("status") == "excluded":
+                continue
+            cc = _cand_code(k, c)
+            if not cc:
+                continue
+            prior = math.prod(e["lr"] for e in b["evidence"] if e["candidate"] == k and e["clue"] in same)
+            lr = min(max(table.get(cc, other) * prior, 1 / cap), cap) / prior
+            _put_evidence(b, {"clue": kid, "candidate": k, "lr": round(lr, 3), "why": f"plant {pid}: recorded range",
+                              "file": args.file or b["clues"][kid]["file"], "cmd": f"board.py plant {pid}"})
+            touched.append(f"{k} ×{lr:.2g}")
+        if touched:
+            b["clues"][kid]["used"] = True
+        _log(b, f"plant {pid} → {touched}")
+        print(f"{kid}: {pid} [{pl['spread']}] → {', '.join(touched) or 'no country candidates on the board'}")
+        if len(strong) > args.add_max:
+            print(f"  {len(strong)} countries favoured (more than --add-max {args.add_max}): none added. `prior.py --plant {pid}` ranks regions.")
+        print(f"  Confused with: {pl['confused_with']}")
+    _save(p, b)
+
+
 _ISO_NAMES: dict | None = None
 
 
@@ -2034,6 +2081,11 @@ def main() -> None:
     mv.add_argument("name")
     mv.add_argument("--parent", required=True)
 
+    pl_ = sub.add_parser("plant", help="recognised plants (plants.py list) → clues + country evidence from their recorded ranges")
+    pl_.add_argument("ids", nargs="+", help="plant ids or names")
+    pl_.add_argument("--file", help="zoomed crop that shows it")
+    pl_.add_argument("--source")
+    pl_.add_argument("--add-max", type=int, default=6, help="add the favoured countries as candidates when there are at most this many")
     pt_ = sub.add_parser("pattern", help="observed visual patterns (patterns.py: scripts, plates, bollards, signs, poles…) → clues + country evidence")
     pt_.add_argument("ids", nargs="+", help="pattern ids from `patterns.py checklist` / `search`")
     pt_.add_argument("--file", help="zoomed crop showing the pattern")
@@ -2055,7 +2107,7 @@ def main() -> None:
     fn = {"init": cmd_init, "add": cmd_add, "children": cmd_children, "clue": cmd_clue, "provenance": cmd_provenance, "evidence": cmd_evidence,
           "exclude": cmd_exclude, "scan-bbox": cmd_scan_bbox, "urban": cmd_urban, "falsify": cmd_falsify,
           "rank": cmd_rank, "next": cmd_next, "check": cmd_check, "report": cmd_report, "apply": cmd_apply, "log": cmd_log,
-          "country": cmd_country, "move": cmd_move, "pattern": cmd_pattern, "ingest": cmd_ingest}
+          "country": cmd_country, "move": cmd_move, "pattern": cmd_pattern, "plant": cmd_plant, "ingest": cmd_ingest}
     fn[args.cmd](args, p)
 
 
