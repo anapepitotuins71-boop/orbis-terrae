@@ -25,6 +25,7 @@ uv run ${CLAUDE_SKILL_DIR}/scripts/paving.py where floor-gaudi-hexagon --out pla
 - On 13 pavements from other panoramas of the same designs, the right one was first in 12 and third in the other. The boxes were adjusted on those same pictures, so expect less on yours. Plain asphalt scored 0.42 at best; below 0.55 it is probably none of them.
 - Tile size discriminates between look-alikes. Barcelona's hexagons measured 25 cm in a test with the camera height known; for a hand-held phone add ±15%. Count the tiles on the flattened image: a repeat can span two.
 - A design is a clue for a city, never an address, and copies exist (read `counterexamples`). An unknown tile is worth describing in the local language and searching by itself.
+- Expect the web search to name the type of tile, rarely the place: with five floors Yandex pointed to the right country once and to the city never, and once to the wrong country (Curitiba read as Lisbon).
 
 ## What counterexamples to expect
 
