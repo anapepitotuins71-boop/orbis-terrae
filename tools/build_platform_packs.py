@@ -5,7 +5,7 @@ Reads skills/orbis-terrae (SKILL.md, references, data, regions, scripts) and pla
 dist/platform-packs/:
 
   knowledge/                     text files for chat-only platforms (no code needed to use them)
-    00-core.md  01-chat-mode.md  02-observe-and-global-clues.md  03-patterns.md  04-global-tables.md
+    00-core.md  01-chat-mode.md  02-observe-and-global-clues.md  03-patterns.md  04-global-tables.md  05-brands.md
     regions-<continent>.md       country clues + lookup tables flattened to text, grouped by continent
   orbis-terrae-gemini-skill.zip    SKILL.md + knowledge at archive root, for Gemini web (Customize > Skills)
   gemini-single-file/SKILL.md    standalone skill with all knowledge embedded, no ZIP required
@@ -193,11 +193,57 @@ def observe_text() -> str:
     parts = ["# How to look at the photo, cross-country clues, and how to confirm", "",
              "Observation and verification references of the full skill in one file. Commands like `board.py`, `osm.py` refer to the full "
              "skill; in chat mode do the equivalent by hand (01-chat-mode.md) or mark the step as not done.", ""]
-    for name in ("observe.md", "clues/global.md", "verify.md", "streets.md"):
+    for name in ("observe.md", "clues/global.md", "verify.md", "streets.md", "brands.md"):
         body = read(ref / name)
         body = "\n".join(("#" + ln) if ln.startswith("#") else ln for ln in body.splitlines())
         parts += [f"# references/{name}", "", body, ""]
     return "\n".join(parts)
+
+
+def brands_text() -> str:
+    d = load_json(SKILL / "data" / "brands.json")
+    meta = d["_meta"]
+    out = [
+        "# Brands, models and corporate uniforms (catalog of data/brands.json)",
+        "",
+        f"**Fixed privacy rule:** {meta.get('privacy_rule', 'Garments, footwear, uniforms, and visible logos only. Never identify people or use faces.')}",
+        "",
+        "Open-list soft clues: brands rank candidate countries with capped weight (<=3x combined across all brand clues; "
+        "unverified entries capped at <=1.3x) and NEVER down-weight or exclude unmentioned countries. Always read the counterexamples.",
+        "",
+        f"Sources: {'; '.join(meta.get('source', []))}. {meta.get('license', '')}",
+        "",
+    ]
+    cats = meta.get("categories", {})
+    for cat, label in cats.items():
+        out += [f"## {cat}: {label}", ""]
+        for b in d["brands"]:
+            if b["category"] != cat:
+                continue
+            flag = " [unverified]" if b.get("unverified") else ""
+            out.append(f"### [{b['id']}] {b['name']}{flag}")
+            if b.get("aliases"):
+                out.append(f"- Aliases: {', '.join(b['aliases'])}")
+            out.append(f"- Look for: {b['look_for']}")
+            markets = ", ".join(b["countries"]) or "global (none boosted)"
+            if b.get("also"):
+                markets += f"; also (half weight): {', '.join(b['also'])}"
+            out.append(f"- Markets: {markets}")
+            out.append(f"- Strength: {b.get('strength', '?')}" + (" (unverified: weight capped <=1.3x)" if b.get("unverified") else ""))
+            if b.get("unverified_reason"):
+                out.append(f"- Unverified note: {b['unverified_reason']}")
+            if b.get("within"):
+                out.append(f"- Regional note: {b['within']}")
+            for m in b.get("models", []):
+                mc = ", ".join(m.get("countries", [])) or "global"
+                out.append(f"- Model `{m['name']}` ({m.get('strength', b['strength'])} -> {mc}): {m['look_for']}"
+                           + (f" ({m['note']})" if m.get("note") else ""))
+            if b.get("counterexamples"):
+                out.append(f"- Counterexamples: {b['counterexamples']}")
+            if b.get("sources"):
+                out.append(f"- Sources: {', '.join(b['sources'])}")
+            out.append("")
+    return "\n".join(out)
 
 
 def build_knowledge(out: Path) -> list[Path]:
@@ -209,6 +255,7 @@ def build_knowledge(out: Path) -> list[Path]:
         "02-observe-and-global-clues.md": observe_text(),
         "03-patterns.md": patterns_text(),
         "04-global-tables.md": global_tables_text(),
+        "05-brands.md": brands_text(),
     }
     groups: dict[str, list[str]] = {}
     for rdir in sorted((SKILL / "regions").iterdir()):
@@ -249,16 +296,35 @@ def mobile_files(out: Path, knowledge: list[Path]) -> None:
               "que no has instalado nada. Después pídeme una foto.\n\n" + body)
     (out / "instalar-en-gemini.txt").write_text(prompt, encoding="utf-8")
     platforms = load_json(PLAT / "mobile-platforms.json")
+    brands_delta = (
+        "## Novedad: pista «marcas y modelos» (calzado, ropa y uniformes)\n\n"
+        "- **Regla fija de privacidad:** inspecciona únicamente prendas, calzado, uniformes y logotipos visibles. "
+        "Nunca identifiques a personas, infieras rasgos personales ni uses la cara.\n"
+        "- **Peso limitado y sin exclusión:** trata las marcas y uniformes como lista abierta y pista blanda "
+        "(tope combinado ≤×3 por país; entradas `unverified` ≤×1,3). Nunca penalices ni excluyas países no listados, "
+        "ni confirmes una ubicación solo con ropa o uniformes.\n"
+        "- **Cautelas:** la ropa viaja (turistas, e-commerce, segunda mano, diáspora); comprueba el emblema o texto "
+        "(no solo el color del uniforme) y revisa homónimos o salidas de mercado (Munich es español, Woolworths AU≠ZA, "
+        "Migros CH≠TR, Penneys solo IE, Getir/Deliveroo/Glovo cambiaron mercados).\n"
+        "- **Acotado con coordenadas:** si ya hay zona o coordenadas candidatas, busca tiendas, sucursales o sedes "
+        "cercanas de esa marca en mapas/OpenStreetMap (Overpass); que no aparezca una tienda nunca descarta la zona.\n"
+        "- **Catálogo de referencia:** si adjunto `05-brands.md`, consúltalo antes de responder de memoria "
+        "(en entornos con código usa `scripts/brands.py` y `board.py brand`)."
+    )
     install = out / "mobile-install"
     install.mkdir()
+    updates = out / "mobile-update"
+    updates.mkdir()
     for key, spec in platforms.items():
         spec["prompt"] = spec["lead"] + ("" if spec.get("repository") else "\n\n" + body)
         spec["saved_text"] = spec["lead"] if spec.get("repository") else body
+        spec["update_text"] = spec["update_lead"] + ("" if spec.get("repository") else "\n\n" + brands_delta)
         (install / f"{key}.txt").write_text(spec["prompt"], encoding="utf-8")
+        (updates / f"{key}.txt").write_text(spec["update_text"], encoding="utf-8")
     (out / "mobile-platforms.json").write_text(json.dumps(platforms, ensure_ascii=False), encoding="utf-8")
     complete = out / "gemini-single-file"
     complete.mkdir()
-    intro = ("\n\n# Conocimiento integrado\n\nEsta edición completa incluye el método, el catálogo y las tablas "
+    intro = ("\n\n# Conocimiento integrado\n\nEsta edición completa incluye el método, los catálogos (patrones y marcas/modelos/uniformes) y las tablas "
              "de 34 países en este mismo archivo. La nota anterior sobre tablas ausentes se aplica solo al modo rápido. "
              "Los nombres de archivo citados a continuación identifican secciones integradas, no archivos externos "
              "que debas pedir al usuario. Lee las secciones pertinentes y conserva las fuentes y las advertencias.\n")
