@@ -99,9 +99,9 @@ Otras dudas por pack:
 
 ### 3.8 Suelo y vista aérea (`paving.py`, `groundsky.py`)
 - `groundsky.py match` ordena mal: en 12 fotos nuevas (capturas antiguas de Street View en seis ciudades, con el radio de 400 m ya conocido) el sitio correcto salió entre los 30 primeros en 5 y entre los 8 primeros en 3. La prueba uno por uno reconoció sola 2 de esas 5. Una foto sin coincidencia no descarta la zona.
-- Esa medida usó datos de OpenStreetMap descargados a través de Overture Maps, porque Overpass no respondía desde la nube. La consulta en vivo a Overpass solo tiene tests sin red.
+- Esa medida usó datos de OpenStreetMap descargados a través de Overture Maps. La consulta en vivo a Overpass se comprobó después con una sola foto (Praga): mismo resultado, el sitio correcto en segundo lugar, a 14 m.
 - `paving.py rank` acertó 12 de 13 suelos de otras panorámicas, pero los recortes se ajustaron con esas mismas imágenes. Solo conoce los diseños del catálogo que tienen vista de referencia.
-- `paving.py search` se ejecutó desde la nube y los buscadores no devolvieron resultados (red restringida). Falta probarlo desde un PC.
+- `paving.py search` se probó desde la nube con un solo suelo (hexágonos de Barcelona): Yandex reconoció una baldosa hexagonal de acera, pero no la ciudad, y Bing devolvió páginas sin relación. Queda por ver qué da desde un PC.
 
 ## 4. Qué haría falta para medir de verdad
 Un banco de fotos con licencia abierta y coordenadas conocidas, sin metadatos, ejecutado a ciegas con la v2.1 y con la v2.2. Se puntúa con la distancia al punto real (1/25/200/750/2.500 km), el acierto de país y la calibración del radio de error declarado. Se canceló en esta versión. Es el siguiente paso si se quiere una cifra real de mejora.
