@@ -94,7 +94,7 @@ Otras dudas por pack:
 
 ### 3.8 Suelo y vista aérea (`paving.py`, `groundsky.py`)
 - `groundsky.py match` ordena mal: en 12 fotos nuevas (capturas antiguas de Street View en seis ciudades, con el radio de 400 m ya conocido) el sitio correcto salió entre los 30 primeros en 5 y entre los 8 primeros en 3. La prueba uno por uno reconoció sola 2 de esas 5. Una foto sin coincidencia no descarta la zona.
-- Esa medida usó datos de OpenStreetMap descargados a través de Overture Maps. Con la consulta en vivo a Overpass, en un PC, cuatro de esas fotos dieron el mismo resultado: tres reconocidas por la máquina y una (Boston) solo a ojo. Overpass falló en el primer intento en dos de las cuatro.
+- Esa medida usó datos de OpenStreetMap descargados a través de Overture Maps. Con la consulta en vivo a Overpass, en un PC, tres de las que ya salían entre los 30 primeros y una usada para ajustar (Praga) dieron el mismo resultado: tres reconocidas por la máquina y una (Boston) solo a ojo. Repite la medida, no añade fotos nuevas. Overpass falló en el primer intento en dos de las cuatro.
 - `paving.py rank` acertó 12 de 13 suelos de otras panorámicas, pero los recortes se ajustaron con esas mismas imágenes. Solo conoce los diseños del catálogo que tienen vista de referencia.
 - `paving.py search` da sobre todo el tipo de baldosa, no el sitio: con cinco suelos (Barcelona, Roma, Berlín, Curitiba, Praga), Yandex acertó el país en uno (Alemania) y la ciudad en ninguno, y Bing no dio ninguna página útil.
 
