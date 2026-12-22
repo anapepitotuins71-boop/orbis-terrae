@@ -98,6 +98,18 @@ class TileDownload(unittest.TestCase):
         self.assertIn("-f", seen[0])
 
 
+class AllTilesFailed(unittest.TestCase):
+    def test_cli_fails_when_every_tile_fails(self):
+        # u2 review: the CLI exited 0 with a one-colour JPEG when the network was down
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run([sys.executable, str(SCRIPTS / "tiles.py"), "fetch", "40.4168,-3.7038", "--zoom", "17", "--radius", "0",
+                                "--out", str(Path(tmp) / "a.jpg"), "--proxy", "http://127.0.0.1:9", "--cache", str(Path(tmp) / "c")],
+                               capture_output=True, text=True, timeout=120)
+            self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("blank placeholder", r.stderr)
+
+
 class AntimeridianFetch(unittest.TestCase):
     def test_tile_columns_wrap_and_polar_rows_are_skipped(self):
         urls = []
@@ -120,6 +132,24 @@ class AntimeridianFetch(unittest.TestCase):
             meta = tiles.fetch((84.9, 10.0), 2, 2, Path(d) / "m.jpg", "google", None, Path(d) / "c")
         self.assertTrue(all("y=-" not in u for u in urls))
         self.assertEqual(meta["failed_tiles"], len(urls))
+
+
+class MalformedCoordinates(unittest.TestCase):
+    """A coordinate argument without the comma ("40.1") or with a word in it ended in a ValueError traceback."""
+
+    def _usage_error(self, *argv: str) -> str:
+        import contextlib, io, os
+        err = io.StringIO()
+        with patch.dict(os.environ, {"GEO_PROXY": "http://127.0.0.1:9"}), patch.object(sys, "argv", ["tiles.py", *argv]), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
+            tiles.main()
+        self.assertEqual(cm.exception.code, 2, err.getvalue())
+        return err.getvalue()
+
+    def test_each_malformed_value_names_its_argument(self):
+        for argv, name in [(['fetch', '40.1', '--out', 'x.jpg'], 'center'), (['fetch', '40.1,east', '--out', 'x.jpg'], 'center'), (['px2ll', 'missing.jpg', '--px', '10'], '--px'), (['px2ll', 'missing.jpg', '--px', '1,2', '--crop', '5'], '--crop'), (['sheet', '--grid', '1,2,3', '--out', 'x.jpg'], '--grid'), (['sheet', '--grid', '1,2,3,north', '--out', 'x.jpg'], '--grid')]:
+            with self.subTest(argv=" ".join(argv)):
+                self.assertIn(name, self._usage_error(*argv))
 
 
 if __name__ == "__main__":

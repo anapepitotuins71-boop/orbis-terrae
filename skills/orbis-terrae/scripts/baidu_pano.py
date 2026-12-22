@@ -23,7 +23,8 @@ Examples:
 from __future__ import annotations
 
 import argparse
-from _net import fetch_bytes, PROXY_HELP
+from _image import check_raster
+from _net import warn_stale, fetch_bytes, PROXY_HELP
 import io
 import json
 import math
@@ -47,9 +48,12 @@ def _get(url: str, timeout: int = 20, proxy: str | None = None) -> bytes:
 
 def near_bdmc(x: float, y: float, proxy: str | None = None) -> dict | None:
     try:
-        c = json.loads(_get(f"{API}?qt=qsdata&x={x:.0f}&y={y:.0f}", proxy=proxy)).get("content")
-    except Exception:
-        return None
+        response = json.loads(_get(f"{API}?qt=qsdata&x={x:.0f}&y={y:.0f}", proxy=proxy))
+        if not isinstance(response, dict) or response.get("error"):
+            raise ValueError("service error")
+        c = response["content"]
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        raise RuntimeError("Baidu panorama lookup failed") from exc
     if not c:
         return None
     bx, by = c["x"] / 100, c["y"] / 100
@@ -145,13 +149,17 @@ def render(pid: str, heading: float, pitch: float = 10, fov: float = 80,
     A reply that isn't an image (rate-limit JSON, error page) is never cached. On failure returns a gray image,
     or raises RuntimeError with strict=True (match.py, which must not rank a placeholder)."""
     w = min(w, 1024)
-    key = f"{pid}_{heading:.0f}_{pitch:.0f}_{fov:.0f}_{w}x{h}.jpg"
+    # Both services receive yaw and pitch to tenths. Keep existing integer keys.
+    yaw_key = f"{heading:.1f}".removesuffix(".0")
+    pitch_key = f"{pitch:.1f}".removesuffix(".0")
+    key = f"{pid}_{yaw_key}_{pitch_key}_{fov:.0f}_{w}x{h}.jpg"
     if cache:
         cache.mkdir(parents=True, exist_ok=True)
         if (cache / key).exists():
             try:
                 im = Image.open(cache / key)
-                im.load()
+                check_raster(im, (w, h) if strict else None)
+                warn_stale(cache / key)
                 return im
             except Exception:
                 (cache / key).unlink(missing_ok=True)       # a bad file cached by an older release
@@ -160,7 +168,7 @@ def render(pid: str, heading: float, pitch: float = 10, fov: float = 80,
     try:
         data = _get(url, 40, proxy)
         im = Image.open(io.BytesIO(data))
-        im.load()
+        check_raster(im, (w, h) if strict else None)
     except Exception:
         if strict:
             raise RuntimeError(f"Baidu panorama render failed for {pid}") from None
@@ -194,7 +202,7 @@ def sheet(items: list[dict], out: Path, cols: int = 3, tw: int = 480, th: int = 
           cache: Path | None = None, proxy: str | None = None) -> None:
     """items: [{id, heading, pitch?, fov?, label?}] → numbered contact sheet."""
     def one(it):
-        return render(it["id"], it["heading"], it.get("pitch", 10), it.get("fov", 80), cache=cache, proxy=proxy)
+        return render(it["id"], it["heading"], it.get("pitch", 10), it.get("fov", 80), cache=cache, proxy=proxy, strict=True)
 
     with ThreadPoolExecutor(12) as ex:
         ims = list(ex.map(one, items))
@@ -210,6 +218,12 @@ def sheet(items: list[dict], out: Path, cols: int = 3, tw: int = 480, th: int = 
         d.text((x + 4, y + 2), text, fill="yellow", font=f)
     S.save(out, quality=88)
 
+
+def _numbers_ok(s: str, n: int) -> bool:
+    try:
+        return len([float(v) for v in s.split(",")]) == n
+    except ValueError:
+        return False
 
 
 def _neg_coords(argv: list[str]) -> list[str]:
@@ -272,6 +286,14 @@ def main() -> None:
     for parser in (n, i, s, r, sh, sp):
         parser.add_argument("--proxy", default=argparse.SUPPRESS, help=PROXY_HELP)
     args = ap.parse_args(_neg_coords(sys.argv[1:]))
+    # Check numeric arguments before any network call: a missing comma used to surface as a ValueError after the lookups
+    if args.cmd == "scan" and not _numbers_ok(args.center, 2):
+        ap.error(f"center {args.center!r}: expected lat,lon")
+    if args.cmd == "sheet":
+        if args.within and not _numbers_ok(args.within, 3):
+            ap.error(f"--within {args.within!r}: expected lat,lon,radius_m")
+        if args.toward and not _numbers_ok(args.toward, 2):
+            ap.error(f"--toward {args.toward!r}: expected lat,lon")
     if args.cmd == "sample":
         bb = tuple(map(float, args.bbox.split(",")))
         items = sample(bb, args.n, args.spread, args.seed, [k for k in args.skip.split(",") if k],
@@ -300,7 +322,7 @@ def main() -> None:
         args.out.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(res)} panos -> {args.out}")
     elif args.cmd == "render":
-        render(args.id, args.heading, args.pitch, args.fov, cache=args.cache, proxy=args.proxy).save(args.out)
+        render(args.id, args.heading, args.pitch, args.fov, cache=args.cache, proxy=args.proxy, strict=True).save(args.out)
         print(args.out)
     elif args.cmd == "sheet":
         if args.spec:

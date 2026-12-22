@@ -203,10 +203,27 @@ def dest(p: tuple[float, float], brg: float, dist_m: float) -> tuple[float, floa
     d = dist_m / _R
     la2 = math.asin(math.sin(la1) * math.cos(d) + math.cos(la1) * math.sin(d) * math.cos(b))
     lo2 = lo1 + math.atan2(math.sin(b) * math.sin(d) * math.cos(la1), math.cos(d) - math.sin(la1) * math.sin(la2))
-    return math.degrees(la2), math.degrees(lo2)
+    return math.degrees(la2), (math.degrees(lo2) + 180) % 360 - 180
 
 
 # ---------------------------------------------------------------- Web Mercator tiles
+
+def wrap_lon(lon: float) -> float:
+    """Canonical longitude or shortest signed angular displacement in degrees."""
+    return (lon + 180) % 360 - 180
+
+
+def grid_bounds(bbox):
+    """Unwrap the east edge of a local XYZ grid crossing the date line."""
+    s, w, n, e = bbox
+    if not (-85.05112878 <= s < n <= 85.05112878 and -180 <= w <= 180 and -180 <= e <= 180):
+        raise ValueError("Expected south,west,north,east inside Web Mercator (latitude ±85.051°)")
+    if w - e > 180:
+        e += 360
+    if w >= e:
+        raise ValueError("Check west and east. Use west > east only for a short antimeridian crossing.")
+    return s, w, n, e
+
 
 def ll2px(zoom: int, lat: float, lon: float) -> tuple[float, float]:
     """lat/lon → global pixel coordinates at this zoom level (256 tiles)."""
@@ -258,11 +275,11 @@ def fov_from_equiv_focal(focal_mm: float, aspect: tuple[int, int] = (4, 3)) -> t
 
 def _enu(p: tuple[float, float], o: tuple[float, float]) -> tuple[float, float]:
     """Local plane coordinates with o as origin (meters, east, north). Error is negligible within 50 km."""
-    return ((p[1] - o[1]) * math.cos(math.radians(o[0])) * 111320.0, (p[0] - o[0]) * 110540.0)
+    return (((p[1] - o[1] + 180) % 360 - 180) * math.cos(math.radians(o[0])) * 111320.0, (p[0] - o[0]) * 110540.0)
 
 
 def _ll(xy: tuple[float, float], o: tuple[float, float]) -> tuple[float, float]:
-    return (o[0] + xy[1] / 110540.0, o[1] + xy[0] / (math.cos(math.radians(o[0])) * 111320.0))
+    return (o[0] + xy[1] / 110540.0, (o[1] + xy[0] / (math.cos(math.radians(o[0])) * 111320.0) + 180) % 360 - 180)
 
 
 def ray_from_alignment(near: tuple[float, float], far: tuple[float, float]) -> tuple[tuple[float, float], float]:
@@ -280,37 +297,51 @@ def ray_from_sighting(landmark: tuple[float, float], seen_bearing: float) -> tup
 def intersect_rays(r1, r2) -> tuple[tuple[float, float], float, float, float] | None:
     """Intersect two rays. Returns (intersection, crossing angle°, distance along ray 1 in m, distance along ray 2 in m); returns None if parallel or the intersection is behind a ray."""
     (p1, b1), (p2, b2) = r1, r2
-    o = p1
-    x1, y1 = _enu(p1, o)
-    x2, y2 = _enu(p2, o)
-    d1 = (math.sin(math.radians(b1)), math.cos(math.radians(b1)))
-    d2 = (math.sin(math.radians(b2)), math.cos(math.radians(b2)))
-    den = d1[0] * d2[1] - d1[1] * d2[0]
-    if abs(den) < 1e-9:
+    # Spherical triangle. The two interior angles at the origins have
+    # opposite signed turns from the baseline for a forward crossing.
+    arc = distance(p1, p2) / _R
+    if arc < 1e-12 or abs(math.sin(math.radians(b1 - b2))) < 1e-9:
         return None
-    t1 = ((x2 - x1) * d2[1] - (y2 - y1) * d2[0]) / den
-    t2 = ((x2 - x1) * d1[1] - (y2 - y1) * d1[0]) / den
-    if t1 < 0 or t2 < 0:
+    a = math.radians((b1 - bearing(p1, p2) + 180) % 360 - 180)
+    b = math.radians((b2 - bearing(p2, p1) + 180) % 360 - 180)
+    if a * b > 0:
         return None
-    pt = _ll((x1 + t1 * d1[0], y1 + t1 * d1[1]), o)
-    ang = abs((b1 - b2 + 180) % 360 - 180)
-    return pt, min(ang, 180 - ang), t1, t2
+    a, b = abs(a), abs(b)
+    sa, ca, sb, cb = math.sin(a), math.cos(a), math.sin(b), math.cos(b)
+    cos_c = sa * sb * math.cos(arc) - ca * cb
+    angle = math.acos(min(1.0, abs(cos_c)))
+    if angle < 1e-9:
+        return None
+    # atan2 form of the spherical cotangent rule. Reject the distant
+    # antipodal crossing of locally diverging sight lines.
+    t1 = math.atan2(math.sin(arc) * sb, sa * cb + ca * sb * math.cos(arc))
+    t2 = math.atan2(math.sin(arc) * sa, sb * ca + cb * sa * math.cos(arc))
+    if max(t1, t2) >= math.pi / 2:
+        return None
+    return dest(p1, b1, _R * t1), math.degrees(angle), _R * t1, _R * t2
 
 
 def intersect_with_error(r1, r2, sigma_deg: float) -> dict | None:
-    """Intersection of two rays, plus the maximum distance the intersection moves when each bearing is offset by ±sigma (used as the error radius)."""
+    """Intersection of two rays, approximate 95% radius for independent Gaussian bearing errors."""
     base = intersect_rays(r1, r2)
     if base is None:
         return None
     pt, ang, t1, t2 = base
-    spread = 0.0
-    for s1 in (-sigma_deg, sigma_deg):
-        for s2 in (-sigma_deg, sigma_deg):
-            q = intersect_rays((r1[0], r1[1] + s1), (r2[0], r2[1] + s2))
-            spread = max(spread, math.inf if q is None else distance(pt, q[0]))
+    # Linearized EN covariance. Eigenvalues of the two perpendicular
+    # bearing errors propagated through the inverse ray matrix.
+    if not math.isfinite(sigma_deg) or sigma_deg < 0:
+        raise ValueError("Invalid bearing sigma")
+    a = math.sin(math.radians(ang))
+    x, y = (t1 * math.radians(sigma_deg)) ** 2, (t2 * math.radians(sigma_deg)) ** 2
+    trace = (x + y) / a**2
+    gap = math.sqrt(max(0, trace**2 - 4 * x * y / a**2))
+    # Approximate radial quantile, matching 1D (1.96) and isotropic (2.448).
+    spread = math.sqrt(1.96**2 * gap + 2.996 * (trace - gap))
+    if ang <= 3 * sigma_deg or min(t1, t2) <= spread:
+        spread = math.inf
     return {"point": [round(pt[0], 7), round(pt[1], 7)], "crossing_angle_deg": round(ang, 1),
             "dist_from_ray1_origin_m": round(t1), "dist_from_ray2_origin_m": round(t2),
-            "error_radius_m": None if math.isinf(spread) else round(spread)}
+            "error_radius_m": None if math.isinf(spread) else math.ceil(100 * spread) / 100}
 
 
 # ---------------------------------------------------------------- frame prediction: should a landmark appear in the frame
@@ -326,6 +357,8 @@ def _band_f(s: str) -> tuple[float, float]:
 def _landmark(s: str) -> dict:
     """name:lat,lon[:h=height m][:w=width m][:px=pixel x] → dict."""
     parts = s.split(":")
+    if len(parts) < 2:
+        raise ValueError(f"{s!r}: expected name:lat,lon[:h=..][:w=..]")
     d = {"name": parts[0], "ll": _pair(parts[1])}
     for kv in parts[2:]:
         k, v = kv.split("=")
@@ -855,6 +888,17 @@ def main() -> None:
     sp.add_argument("--proxy", default=os.environ.get("GEO_PROXY"), help="proxy URL or 'direct'")
 
     args = ap.parse_args(_neg_coords(sys.argv[1:]))
+    if args.cmd in ("frame", "range") and getattr(args, "hfov", None):
+        try:
+            _band_f(args.hfov)
+        except ValueError:
+            ap.error(f"--hfov {args.hfov!r}: expected degrees, one value (65) or a range (12:70)")
+    if args.cmd == "line":
+        try:
+            if len([float(x) for x in args.range.split(":")]) != 2:
+                raise ValueError(args.range)
+        except ValueError:
+            ap.error(f"--range {args.range!r}: expected min:max in metres, e.g. 50:1500")
     if args.cmd == "convert":
         x, y = convert(args.a, args.b, args.src, args.dst)
         print(f"{x:.7f},{y:.7f}")
@@ -892,7 +936,13 @@ def main() -> None:
                 cams = {k: v[:2] for k, v in json.load(fh).items()}
         else:
             cams = _ring_positions(args.ring)
-        anchor = _landmark(args.anchor) if args.anchor else None
+        try:
+            anchor = _landmark(args.anchor) if args.anchor else None
+        except (ValueError, IndexError):
+            ap.error(f"--anchor {args.anchor!r}: expected name:lat,lon:px=pixel_x (extra fields as key=value)")
+        if anchor and "px" not in anchor:
+            ap.error(f"--anchor {args.anchor!r} has no :px=<pixel x>: the heading comes from where the landmark sits in the frame "
+                     "(e.g. A:22.61,114.05:px=1000); without it give --heading instead")
         lo, hi = _band_f(args.hfov)
         hfovs = [lo] if lo == hi else [lo * (hi / lo) ** (k / 40) for k in range(41)]
         pts = args.pt + ([anchor] if anchor else [])
@@ -1078,15 +1128,21 @@ def main() -> None:
             for name, ll in pts.items():
                 print(f"  {name}: {ll[0]},{ll[1]}")
     elif args.cmd == "intersect":
-        def ray(align, sight):
-            if align:
-                n, fr = align.split(":")
-                return ray_from_alignment(_pair(n), _pair(fr))
-            if sight:
-                ll, brg = sight.split("@")
-                return ray_from_sighting(_pair(ll), float(brg))
+        def ray(k: int):
+            align, sight = getattr(args, f"align{k}"), getattr(args, f"sight{k}")
+            try:
+                if align:
+                    n, fr = align.split(":")
+                    return ray_from_alignment(_pair(n), _pair(fr))
+                if sight:
+                    ll, brg = sight.split("@")
+                    return ray_from_sighting(_pair(ll), float(brg))
+            except ValueError:
+                if align:
+                    ap.error(f"--align{k} {align!r}: expected near_lat,near_lon:far_lat,far_lon")
+                ap.error(f"--sight{k} {sight!r}: expected lat,lon@bearing (bearing in degrees)")
             ap.error("each line needs --alignN or --sightN")
-        r1, r2 = ray(args.align1, args.sight1), ray(args.align2, args.sight2)
+        r1, r2 = ray(1), ray(2)
         res = intersect_with_error(r1, r2, args.sigma)
         if res is None:
             print("The two lines are parallel, or the intersection is behind the objects (check whether near/far are swapped)")
