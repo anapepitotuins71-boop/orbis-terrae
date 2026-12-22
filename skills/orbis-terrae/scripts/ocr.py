@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pillow", "pillow-heif", "pyobjc-framework-Vision; sys_platform == 'darwin'", "pyobjc-framework-Quartz; sys_platform == 'darwin'", "rapidocr-onnxruntime"]
+# dependencies = ["pillow", "pillow-heif", "pyobjc-framework-Vision; sys_platform == 'darwin'", "pyobjc-framework-Quartz; sys_platform == 'darwin'", "numpy", "opencv-python-headless", "pyclipper", "onnxruntime",
+#   "rapidocr-onnxruntime"]
 # ///
 """Read the text in a photo (second reader): runs on the whole image, a contrast-enhanced copy, upscaled, and in tiles; merges
 and dedupes; records which passes agree on each line and which text was only readable after zooming.
 
 Backends: on macOS, Apple Vision (local, no download; the requested languages are matched to the ones this macOS supports,
-with automatic language detection where available); on other systems or when Vision isn't available, RapidOCR (Chinese and
-English models). When Tesseract is installed (`tesseract` on PATH, with language packs), it runs as a second reader for the
-requested languages the first backend can't read (Cyrillic, Thai, Korean, Arabic, Greek, accented Latin ...): `--backend`
-picks one explicitly. `doctor.py` lists the Tesseract languages installed.
+with automatic language detection where available); on other systems or when Vision isn't available, PP-OCRv5 (`_ppocr.py`: one
+model per writing system: Chinese/Japanese/English, accented Latin, Cyrillic, Greek, Korean, Thai, Arabic, Devanagari, Tamil,
+Telugu; ~105 MB downloaded once), and RapidOCR (Chinese and English only) when those models can't be downloaded. When Tesseract is
+installed (`tesseract` on PATH, with language packs), it runs as a second, independent reader for everything but Chinese and
+English, and as the only one for Hebrew, Georgian, Armenian, Bengali, Khmer ...: `--backend` picks one explicitly.
+`doctor.py` lists the Tesseract languages installed.
 
 Each item: text, conf, box, pass (the pass whose reading was kept: full / enh / up / tile), passes (every pass that saw a
 line there), agree (how many passes read the same text), backends (how many different OCR readers read it the same way: passes
@@ -235,13 +238,25 @@ def backend(langs: list[str], which: str = "auto") -> list:
             bes.append(VisionOCR(langs))
         except Exception as e:  # noqa: BLE001
             print(f"Apple Vision unavailable ({str(e)[:120]}), using RapidOCR instead", file=sys.stderr)
+    if which in ("ppocr", "all") or (which == "auto" and not bes):
+        try:
+            from _ppocr import PPOCRv5
+            bes.append(PPOCRv5(langs))
+        except Exception as e:  # noqa: BLE001
+            if which == "ppocr":
+                sys.exit(f"PP-OCRv5 unavailable ({str(e)[:200]})")
+            print(f"PP-OCRv5 unavailable ({str(e)[:160]}), using RapidOCR: only Chinese and English letters are read", file=sys.stderr)
     if which in ("rapidocr", "all") or (which == "auto" and not bes):
         try:
             bes.append(RapidOCRBackend(langs))
         except Exception as e:  # noqa: BLE001
             print(f"RapidOCR unavailable ({str(e)[:120]})", file=sys.stderr)
-    if which in ("tesseract", "all") or (which == "auto" and bes and getattr(bes[0], "unsupported", None)):
-        extra = langs if which in ("tesseract", "all") else bes[0].unsupported + (["en"] if "en" in langs else [])
+    # PP-OCRv5 reads most scripts itself: Tesseract still runs beside it, because only a second reader makes a line corroborated
+    second = list(getattr(bes[0], "unsupported", None) or []) if bes else []
+    if bes and bes[0].name == "ppocrv5":
+        second += [x for x in langs if x not in RAPID_LANGS and x not in second]
+    if which in ("tesseract", "all") or (which == "auto" and second):
+        extra = langs if which in ("tesseract", "all") else second + (["en"] if "en" in langs else [])
         try:
             bes.append(TesseractBackend(extra))
         except Exception as e:  # noqa: BLE001
@@ -297,6 +312,9 @@ def recognize(im: Image.Image, be, upscale: float, tiles: tuple[int, int], min_c
     bes = be if isinstance(be, list) else [be]
     W, H = im.size
     found: list[dict] = []
+    for b in bes:
+        if hasattr(b, "new_photo"):
+            b.new_photo()
 
     def add(items, pass_name, bname, ox=0, oy=0, scale=1.0):
         for it in items:
@@ -372,10 +390,10 @@ def _where(box, W, H) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("image")
-    ap.add_argument("--langs", default="zh-Hans,zh-Hant,en,ja,ko,fr,es,pt,de,it,ru,th,vi,uk,ar,el,tr,pl",
+    ap.add_argument("--langs", default="zh-Hans,zh-Hant,en,ja,ko,fr,es,pt,de,it,ru,th,vi,uk,ar,el,tr,pl,hi,ta,te,he,ka",
                     help="languages to read, BCP-47 style (zh-Hans, en, ru ...); each backend uses the ones it supports")
-    ap.add_argument("--backend", choices=["auto", "vision", "rapidocr", "tesseract", "all"], default="auto",
-                    help="auto: Vision on macOS, else RapidOCR, plus Tesseract (if installed) for languages the first can't read")
+    ap.add_argument("--backend", choices=["auto", "vision", "ppocr", "rapidocr", "tesseract", "all"], default="auto",
+                    help="auto: Vision on macOS, else PP-OCRv5 (RapidOCR if its models are missing), plus Tesseract (if installed) for languages the first can't read")
     ap.add_argument("--no-enhance", action="store_true", help="skip the contrast-enhanced pass")
     ap.add_argument("--upscale", type=float, default=2)
     ap.add_argument("--tiles", default="2x2")

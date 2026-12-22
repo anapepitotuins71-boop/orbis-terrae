@@ -637,6 +637,46 @@ class IngestTests(unittest.TestCase):
         self.assertIn("already on the board", self.board_cmd("ingest", str(p)))
 
 
+class GluedDomain(unittest.TestCase):
+    def test_lost_dot(self):
+        # BG_06a: "www.relaxico.bg" read as "wwwrelaxico.bo" (conf 0.9) must not put Bolivia on the board
+        c = next(c for c in txc.from_ocr([{"text": "wwwrelaxico.bo", "conf": 0.9, "pass": "full"}]) if c["kind"] == "domain")
+        self.assertEqual((c["value"], c["status"], c.get("seed")), ("relaxico.bo", "inferred", None))
+
+
+class LooseLetters(unittest.TestCase):
+    """Wrong countries the multi-alphabet reader gave on the 2026-12-22 street photos."""
+
+    def kinds(self, **item):
+        return {(c["kind"], c["value"]) for c in txc.from_ocr([{"conf": 0.95, "pass": "full", **item}])}
+
+    def test_romanian_misread_as_portuguese(self):
+        self.assertNotIn(("language", "Portuguese"), self.kinds(text="DUMINICÃ INCHIS"))
+        self.assertIn(("language", "Portuguese"), self.kinds(text="ESTAÇÃO DE LISBOA"))
+
+    def test_two_thai_letters_from_one_pass(self):
+        self.assertNotIn(("script", "Thai"), self.kinds(text="ซี", agree=1))
+        self.assertIn(("script", "Thai"), self.kinds(text="ซี", agree=3))
+        self.assertIn(("script", "Thai"), self.kinds(text="เทศบาล", agree=1))
+
+
+class NationalPhones(unittest.TestCase):
+    """National numbers with no trunk 0 (Spain, Poland, the Americas) and five-pair French ones were never read as phones."""
+
+    def phones(self, text):
+        return [c["value"] for c in txc.from_ocr([{"text": text, "conf": 0.95, "pass": "full"}]) if c["kind"] == "phone-local"]
+
+    def test_read(self):
+        for text, want in (("Tel. 976 12 34 56", "976123456"), ("976 12 34 56", "976123456"), ("(555) 123-4567", "5551234567"),
+                           ("TEL 22 123 45 67", "221234567"), ("06 12 34 56 78", "0612345678"), ("05.45.38.12.34", "0545381234"),
+                           ("Tel 01 45 38 12 34 9h-12h", "0145381234"), ("098-012-02-07", "0980120207")):
+            self.assertEqual(self.phones(text), [want], text)
+
+    def test_not_phones(self):
+        for text in ("12.03.2024 14:30", "2024-2025", "600.000.000", "CP 50800 Zuera", "Tel. 10:00-14:00", "1200 1300 1400", "12.03.24"):
+            self.assertEqual(self.phones(text), [], text)
+
+
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONUTF8", "1")
     unittest.main(verbosity=1)

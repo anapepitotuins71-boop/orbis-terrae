@@ -11,10 +11,11 @@ Probado el 2026-12-12 con `python3` sin `uv` instalado y con la red cortada (sim
 | `clues.py`, `regions.py`, `patterns.py` | Python | sí | sí | sí | no: archivos de conocimiento |
 | `sun.py`, `geo.py`, `pose.py`, `measure.py` | Python + numpy/pillow (sin red) | sí | sí | sí | no: razonamiento aproximado |
 | `exif.py`, `imgprep.py`, `evidence.py`* | pillow (pillow-heif para HEIC) | sí (JPG/PNG; HEIC puede fallar) | sí | sí | no: pide al usuario los metadatos |
-| `ocr.py` | rapidocr / Tesseract | probablemente no (falta el paquete) | sí, con internet en la instalación | sí | no: el modelo lee el texto |
+| `ocr.py` | modelos PP-OCRv5 de huggingface.co (~105 MB), o rapidocr / Tesseract | probablemente no (falta el paquete) | sí, con internet en la instalación | sí | no: el modelo lee el texto |
 | `intake.py` | todo lo anterior + red | parcial (`--no-rev`) | sí si la red está abierta | sí | no |
 | `revimg.py` (Yandex, Baidu, Bing) | navegador Playwright + red | no | solo con red abierta y Chromium instalado | probable (tiene navegador propio) | no: búsqueda propia de la plataforma |
 | `osm.py`, `poi.py`, `signpost.py`, `gazetteer.py`, `board.py children/urban` | red (Overpass usa POST) | no | sí con red abierta y método POST permitido | sí | no |
+| `places.py` | pyarrow + red (S3 público de Overture Maps) | no | sí con red abierta | sí | no: buscar nombre + teléfono en la web |
 | `tiles.py`, `gsv.py`, `baidu_pano.py`, `terrain.py` | red (teselas, elevación) | no | sí con red abierta | sí | no |
 | `sat_scan.py`, `match.py` | torch + modelos de huggingface.co (~2 GB) | no | lento; solo si la instalación los precarga | posible, lento | no |
 

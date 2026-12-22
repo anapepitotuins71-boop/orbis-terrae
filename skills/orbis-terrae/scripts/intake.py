@@ -755,6 +755,7 @@ def main() -> None:
             L.append("- Place names: `poi.py \"<name>\" --city <city>` / `gazetteer.py` for coordinates; list every same-name place.")
         if any(c["kind"] == "phone-local" for c in text_clues):
             L.append("- National-format phone numbers: once the country is a candidate, `clues.py lookup area-code <prefix> --country <cc>`.")
+        L.append("- Shop names, streets, phones, web sites: correct them by eye, then `places.py --country <cc> --text \"<name>\" --phone <number> --domain <site>` finds where they coincide.")
     L += ["", "## Reverse image search", ""]
     if args.no_rev:
         L.append("Not done (--no-rev). This is not \"searched, nothing found\".")

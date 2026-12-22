@@ -198,9 +198,11 @@ def checks() -> list[dict]:
         [["osm.py", "find", "--bbox", "40.4150,-3.7060,40.4185,-3.7020", '["amenity"]']], net=True, timeout=300)
     add("gazetteer", "gazetteer.py info", "administrative areas from OpenStreetMap", [["gazetteer.py", "info", "Madrid"]], net=True, timeout=300)
     add("poi", "poi.py", "place names to coordinates", [["poi.py", "Plaza Mayor", "--city", "Madrid", "--region", "es", "--out", "pois.json"]], net=True, timeout=300)
+    add("places", "places.py", "names read in the photo to spots (Overture Maps places)",
+        [["places.py", "--bbox", "40.41,-3.71,40.42,-3.70", "--text", "Plaza Mayor", "--json"]], net=True, timeout=600)
     add("gsv", "gsv.py near", "nearest street-view panorama", [["gsv.py", "near", "40.4155,-3.7074", "--radius", "60"]], net=True, timeout=300)
     add("doctor", "doctor.py", "environment self-check", [["doctor.py", "--network"]], net=True, timeout=300)
-    add("ocr", "ocr.py", "text in the photo (RapidOCR / Tesseract)", [["ocr.py", S, "--out", "ocr.json"]], files=["ocr.json"], timeout=900, heavy=True)
+    add("ocr", "ocr.py", "text in the photo (PP-OCRv5 / RapidOCR / Tesseract)", [["ocr.py", S, "--out", "ocr.json"]], files=["ocr.json"], timeout=900, heavy=True)
     add("intake", "intake.py", "metadata + OCR + reverse search in one command (reverse search off here)",
         [["intake.py", P, "--out-dir", "intake", "--no-rev", "--board", "board.json"]], files=["intake/intake.json"], timeout=900, heavy=True)
     add("sat-presets", "sat_scan.py presets", "list the satellite-scan presets (no model download)", [["sat_scan.py", "presets"]], expect=[r"(?i)track|stadium"], timeout=600)
