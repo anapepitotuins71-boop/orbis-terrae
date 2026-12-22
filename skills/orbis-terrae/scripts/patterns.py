@@ -6,8 +6,8 @@
 """Visual pattern reading: designs you can recognize in a photo without reading a word, and the countries they point to.
 
 The catalog (data/patterns.json) covers writing systems and diacritics, plate designs, roadside bollards, road-sign shapes
-and colors, utility poles, road markings, post boxes and roof habits. Each entry says what to look for, which countries it
-points to, how strong it is, when it misleads, and an image search to compare against. Nothing goes online.
+and colors, utility poles, road markings, post boxes, roof habits, and (from data/paving.json) pavement designs, covers and
+street-name plates. Each entry says what to look for, which countries it points to, how strong it is, when it misleads, and an image search to compare against. Nothing goes online.
 
   checklist [--category c]      what to look for in the photo, grouped by category (go through it with the edge crops)
   list [--category c]           one line per pattern: id, strength, countries
@@ -51,7 +51,22 @@ def catalog() -> dict:
         if not f.exists():
             sys.exit(f"{f} not found: reinstall the skill folder")
         _CAT = json.loads(f.read_text(encoding="utf-8"))
+        _merge_paving(_CAT)
     return _CAT
+
+
+def _merge_paving(cat: dict) -> None:
+    """Add the ground designs of data/paving.json (paving.py) so checklist, match and board.py pattern know them too.
+    An id present in both files is taken from patterns.json; `places` and `refs` stay in paving.py."""
+    f = DATA / "paving.json"
+    if not f.exists():
+        return
+    extra = json.loads(f.read_text(encoding="utf-8"))
+    known = {p["id"] for p in cat["patterns"]}
+    cat["patterns"] += [{k: v for k, v in p.items() if k not in ("places", "refs")} for p in extra["patterns"] if p["id"] not in known]
+    for k, v in extra["_meta"]["categories"].items():
+        cat["_meta"].setdefault("categories", {}).setdefault(k, v)
+    cat["_meta"]["count"] = len(cat["patterns"])
 
 
 def patterns() -> list[dict]:

@@ -137,6 +137,10 @@ def region_text(rdir: Path) -> str:
 def patterns_text() -> str:
     d = load_json(SKILL / "data" / "patterns.json")
     meta = d["_meta"]
+    ground = load_json(SKILL / "data" / "paving.json")          # same merge as patterns.py: an id in both comes from patterns.json
+    known = {p["id"] for p in d["patterns"]}
+    d["patterns"] += [p for p in ground["patterns"] if p["id"] not in known]
+    meta["categories"] = {**ground["_meta"]["categories"], **meta.get("categories", {})}
     out = ["# Visual patterns (catalog of data/patterns.json)", "",
            "Designs you can recognize without reading a word. Record only what you clearly see, as an observed clue "
            "with the pattern id. 'also' countries count at half weight. 'closed: yes' means the country list is meant "

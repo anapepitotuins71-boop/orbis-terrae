@@ -7,6 +7,13 @@
 - `_textclues.py`: national phone numbers without trunk 0 (Spain, Poland, the Americas) and five-pair French numbers are read; "wwwrelaxico.bo" is a domain; a lone ã is no longer Portuguese (it was a misread Romanian ă); two Thai letters from one pass are not a clue.
 - Measured on street photos with known position (`informes/texto-carteles.md`): right country from the text 1 → 14 of 66; exact spot in the first ten 5 → 8 of 36 on unedited OCR, 10 of 25 with the signs read by eye (OSM name search: 6 of 25).
 
+## Unreleased: searching by the ground, and from the ground to the sky
+
+- New `scripts/paving.py` and `data/paving.json`: 21 pavement designs, manhole covers and street-name plates with sources, counterexamples, the cities that have them and Street View reference views. `rank` compares a pavement crop with them, `flatten` gives the view from above and the tile size, `search` runs the web searches, `where` lists the cities. `patterns.py` and `board.py pattern` know the same entries (`tests/test_paving.py`).
+- New `scripts/groundsky.py`: `match` scores every position and heading of an area by whether the OSM plan has the things seen in the photo where they were seen; `test` then tries the matches one by one against Street View until one matches, with a sheet (photo, street view, plan, satellite, all around) for each; `verdict` needs three features to confirm and a reason to reject (`tests/test_groundsky.py`).
+- Measured on 12 held-out photos: right spot in the first 30 in 5, matched automatically in 2, recognizable by eye in 1 more (`references/streets.md`). Automatic wall distances from a depth model were tried as an extra score on 24 photos and left out: no consistent gain.
+- `revimg.py`: Yandex reverse image search failed on every image when the page accepted the upload but stayed on the upload box; it now opens the results from the `cbir_id` of the answer (`tests/test_runtime.py`).
+
 ## Unreleased: rural scenes with almost no clues (pueblos)
 
 - `tools/make_blind_benchmark.py --kinds rural`: opt-in class of roads, hamlets and village streets drawn from the world sample (no city/town node within 3 km, at most 60 OSM buildings within 150 m, open sky in the render); `--grade` reports accuracy within 1/25/200/750 km and how often each declared radius (`radii_km` 50/80/95) holds the true spot, with great-circle errors (`tools/test_benchmark.py` `Rural`, `GradeRadii`).

@@ -1493,5 +1493,67 @@ class BaiduPanoMalformedCoordinates(unittest.TestCase):
                 self.assertIn(name, err.getvalue())
 
 
+class YandexUploadTests(unittest.IsolatedAsyncioTestCase):
+    class Page:
+        """The upload box answers with a cbir_id; the page only moves on by itself when `moves`."""
+        def __init__(self, moves, answer):
+            self.url, self.moves, self.answer = "https://yandex.com/images/search?rpt=imageview", moves, answer
+            self.handlers, self.visited, self.main_frame = [], [], object()
+
+        def on(self, _, handler):
+            self.handlers.append(handler)
+
+        async def goto(self, url, **_):
+            self.url = url
+            self.visited.append(url)
+
+        async def wait_for_timeout(self, _):
+            pass
+
+        async def query_selector(self, _):
+            page = self
+
+            class Input:
+                async def set_input_files(self, _):
+                    response = SimpleNamespace(url="https://yandex.com/images-apphost/image-download?x=1", status=200, frame=None,
+                                               request=SimpleNamespace(is_navigation_request=lambda: False), json=AsyncMock(return_value=page.answer))
+                    for h in page.handlers:
+                        r = h(response)
+                        if asyncio.iscoroutine(r):
+                            await r
+                    if page.moves:
+                        page.url += "&cbir_id=own"
+            return Input()
+
+        def get_by_role(self, *_, **__):
+            return SimpleNamespace(count=AsyncMock(return_value=0))
+
+        async def screenshot(self, **_):
+            pass
+
+        async def close(self):
+            pass
+
+    async def search(self, moves, answer):
+        page = self.Page(moves, answer)
+        with patch.object(revimg, "_collect", AsyncMock(side_effect=lambda p, _: {"url": p.url, "guess": [], "links": [1] if "cbir_id" in p.url else []})):
+            return page, await revimg._yandex(SimpleNamespace(new_page=AsyncMock(return_value=page)), Path("a.jpg"), Path("s.png"))
+
+    async def test_opens_the_results_when_the_page_stays_on_the_upload_box(self):
+        page, res = await self.search(False, {"cbir_id": "12/ab c"})
+        self.assertEqual(page.visited[-1], "https://yandex.com/images/search?rpt=imageview&cbir_id=12%2Fab%20c")
+        self.assertNotIn("error", res)
+
+    async def test_leaves_a_page_that_moves_by_itself(self):
+        page, res = await self.search(True, {"cbir_id": "12/ab"})
+        self.assertEqual(len(page.visited), 1)
+        self.assertNotIn("error", res)
+
+    async def test_an_upload_without_id_is_still_an_error(self):
+        page, res = await self.search(False, {"captcha": 1})
+        self.assertEqual(len(page.visited), 1)
+        self.assertIn("error", res)
+
+
 if __name__ == "__main__":
     unittest.main()

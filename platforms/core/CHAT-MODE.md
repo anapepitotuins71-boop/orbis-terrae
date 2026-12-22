@@ -42,7 +42,7 @@ A lookup hit is **computed** evidence for the division it names (ratio up to 20)
 
 ## 3. Patterns by hand
 
-Instead of `patterns.py`: open `03-patterns.md`, go through the categories (script, plates, bollards, sign shapes, poles, road lines, post boxes, roofs). For each pattern you **clearly** see, write its id as an observed clue, give the listed countries a ratio of up to 5 and read the "counterexamples" line before you trust it. Only when the writing is on official signs or repeated across the scene may a script pattern also down-weight the other countries.
+Instead of `patterns.py`: open `03-patterns.md`, go through the categories (script, plates, bollards, sign shapes, poles, road lines, post boxes, roofs, pavements, covers, street-name plates). For each pattern you **clearly** see, write its id as an observed clue, give the listed countries a ratio of up to 5 and read the "counterexamples" line before you trust it. Only when the writing is on official signs or repeated across the scene may a script pattern also down-weight the other countries.
 
 ## 4. Sun and shadows by hand
 

@@ -17,6 +17,8 @@ Probado el 2026-12-12 con `python3` sin `uv` instalado y con la red cortada (sim
 | `osm.py`, `poi.py`, `signpost.py`, `gazetteer.py`, `board.py children/urban` | red (Overpass usa POST) | no | sí con red abierta y método POST permitido | sí | no |
 | `places.py` | pyarrow + red (S3 público de Overture Maps) | no | sí con red abierta | sí | no: buscar nombre + teléfono en la web |
 | `tiles.py`, `gsv.py`, `baidu_pano.py`, `terrain.py` | red (teselas, elevación) | no | sí con red abierta | sí | no |
+| `paving.py list/flatten/where` | Python + numpy/pillow/opencv (sin red) | sí, si está opencv | sí | sí | no: `03-patterns.md` |
+| `groundsky.py`, `paving.py rank/search` | red (Overpass, Street View) + torch para comparar | no | sí con red abierta | posible, lento | no |
 | `sat_scan.py`, `match.py` | torch + modelos de huggingface.co (~2 GB) | no | lento; solo si la instalación los precarga | posible, lento | no |
 
 \* `evidence.py` necesita teselas de satélite (red) para el mapa; sin red solo sirve para los paneles de comparación.
@@ -30,7 +32,7 @@ Cuando no se puede ejecutar nada, el método sigue igual con `CHAT-MODE.md` y lo
 | `00-core.md` | SKILL.md |
 | `01-chat-mode.md` | board.py (tabla de candidatos a mano) |
 | `02-observe-and-global-clues.md` | references/observe.md + clues/global.md + verify.md |
-| `03-patterns.md` | patterns.py + data/patterns.json |
+| `03-patterns.md` | patterns.py + data/patterns.json + data/paving.json |
 | `04-global-tables.md` | clues.py con calling codes, driving side, territories |
 | `regions-<continente>.md` | regions.py show + clues.py lookup de cada país |
 

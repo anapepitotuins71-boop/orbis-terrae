@@ -77,6 +77,10 @@ Details in `sky.md`. Without a time of day, shadow direction is only a weak cons
 
 `uv run scripts/patterns.py checklist` turns layers 1–6 into a list of recognizable designs with the countries they point to: the letters themselves (Hangul, Georgian, Polish ł, Romanian ș…), plate design (Mercosur top band, yellow rear plate, blue bands at both ends), bollards, warning-sign shape and stop-sign word, utility poles, line colors, post boxes, roofs. Check every crop against it; when an item fits, `patterns.py show <id>` and compare with its `compare` image search before `board.py pattern <id> --file <crop>`. A design you can't match to an entry goes in as a plain observed clue, described by shape and color.
 
+**Pavement, covers and street-name plates** have their own catalog (`paving.py list`; the same entries appear in `patterns.py`). Note for each: shape of the unit (hexagon, square, wave, herringbone), its size, colours, whether the motif is in relief or made of coloured stones, the kerb, and any letters on a cover. `paving.py flatten` measures the size.
+
+**Scene list for the map** (once the area is small): write every fixed thing with its direction in degrees from the image center and a distance range, for example church −10° 40–200 m, crossing 12° 5–15 m, open to the left, street running away at 0°. Buildings, gaps between them, streets and junctions matter most, because OSM nearly always has them. That list is the input of `groundsky.py match`.
+
 ## 8. Negative clues
 
 Write down what is absent: no utility poles, no snow, no palms, no motorcycles, no Chinese-character signs, no office towers. Negative clues can exclude regions just like positive ones.

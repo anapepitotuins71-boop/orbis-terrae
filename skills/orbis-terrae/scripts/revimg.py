@@ -222,7 +222,12 @@ async def _baidu(ctx, img: Path, shot: Path, similar_pages: int = 2, sheet_n: in
     return _checked(res, errors)
 
 
+YANDEX_RESULTS = "https://yandex.com/images/search?rpt=imageview&cbir_id={id}"
+
+
 async def _yandex(ctx, img: Path, shot: Path) -> dict:
+    from urllib.parse import quote
+
     page = await ctx.new_page()
     errors = _watch_navigation(page)
     await page.goto("https://yandex.com/images/search?rpt=imageview", wait_until="domcontentloaded", timeout=60000)
@@ -231,10 +236,24 @@ async def _yandex(ctx, img: Path, shot: Path) -> dict:
     if not inp:
         await page.screenshot(path=str(shot))
         return {"error": "upload input not found (possibly asked for verification); check the screenshot"}
+    upload = {}
+
+    async def read_id(response):
+        if "image-download" in response.url:
+            try:
+                upload["id"] = (await response.json())["cbir_id"]
+            except Exception:  # noqa: BLE001  any other answer: keep waiting for the page itself
+                pass
+    page.on("response", read_id)
     await inp.set_input_files(str(img))
+    since = 0                                           # half seconds since the upload was accepted
     for _ in range(60):
         await page.wait_for_timeout(500)
         if "url=" in page.url or "cbir_id" in page.url:
+            break
+        since += "id" in upload
+        if since > 6:                                   # accepted, but the page often stays on the upload box (blocked yandex.ru scripts): open the results
+            await page.goto(YANDEX_RESULTS.format(id=quote(upload["id"], safe="")), wait_until="domcontentloaded", timeout=60000)
             break
     await page.wait_for_timeout(4500)
     for label in ("Allow essential cookies", "Only essential", "Accept essential", "Allow all", "Accept all"):
