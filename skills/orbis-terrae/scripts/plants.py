@@ -38,6 +38,8 @@ try:
 except ImportError:         # board.py runs without it and only needs the catalog, the text search and the country table
     np = None
 
+import _grids
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 CATALOG = DATA / "plants.json"
 GRID = DATA / "geoprior" / "plants_050.npz"
@@ -85,9 +87,9 @@ def search_text(p: dict) -> str:
 def grid() -> dict:
     global _grid
     if _grid is None:
-        if not GRID.exists():
+        if not _grids.exists(GRID):
             sys.exit(f"Plant grid missing ({GRID}): run `uv run tools/build_plants.py`")
-        with np.load(GRID) as z:
+        with _grids.load(GRID) as z:
             _grid = {k: z[k] for k in z.files}
         _grid["index"] = {i: n for n, i in enumerate(_grid["ids"].tolist())}
     return _grid

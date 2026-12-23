@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased: a zip that claude.ai accepts
+
+- New `tools/build_claude_skill.py`: the full skill inside claude.ai's limits (200 files, no zip inside, 30 MB). `regions.py` also reads the JSON files of all packs from one `regions/packs.json`, and `scripts/_grids.py` reads the world grids gzipped; answers don't change (`tools/test_claude_skill.py`).
+
 ## Unreleased: reading signs and finding the business
 
 - `ocr.py` reads eleven kinds of writing outside macOS (`scripts/_ppocr.py`: PP-OCRv5, one recognizer per writing system, models pinned by sha256, ~105 MB once). Before, everything but Chinese and English needed Tesseract, and on Python 3.13 pip resolved the old RapidOCR 1.2.3 (PP-OCRv3). A line is read in the script proven elsewhere in the photo ("Kcepokc" → Ксерокс). RapidOCR stays as the fallback; Tesseract as the second reader.

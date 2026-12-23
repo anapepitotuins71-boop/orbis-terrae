@@ -25,4 +25,5 @@ The neutral version of the method (no scripts assumed) is `platforms/core/CORE.m
 - Code and docs of the skill: `skills/orbis-terrae/`. Tests: `cd skills/orbis-terrae && for t in tests/test_*.py; do uv run $t; done`.
 - Region packs hold only `.json` and `.md` (`skills/orbis-terrae/regions/README.md`); check them with `uv run skills/orbis-terrae/scripts/regions.py lint`.
 - Platform adapters live in `platforms/`; rebuild the packages with `python3 tools/build_platform_packs.py` after changing the skill or the adapters.
+- The zip to upload in claude.ai comes from `uv run --with numpy tools/build_claude_skill.py --name geo-sleuth`: claude.ai takes at most 200 files and no zip (`.npz`) inside.
 - Tool messages and generated labels in English; keep changes additive and small.
