@@ -534,13 +534,19 @@ def cmd_rings(args) -> None:
     stem = Path(args.out).with_suffix("")
     summary = {"center": [lat, lon], "rings": [], "found": None}
     inner = 0.0
+    near = getattr(args, "spacing_near", None)
     for k, outer in enumerate(radii, 1):
-        items = _ring_items(lat, lon, inner, outer, args)
+        # Ring 1 is thinned less: at 25 m the panorama of the photo was dropped for a neighbour that faces the other side of the street
+        # (opus7 tanda1 t02: 0 inliers at 25 m, 450 at 6 m for the same ring and photo)
+        ring_args = args if (k > 1 or near is None) else argparse.Namespace(**{**vars(args), "spacing": min(args.spacing, near)})
+        items = _ring_items(lat, lon, inner, outer, ring_args)
         idx = Path(f"{stem}.ring{k}.index.json")
         idx.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
         row = {"ring": k, "inner_m": inner, "outer_m": outer, "views": len(items), "index": str(idx)}
         if items:
-            rk = argparse.Namespace(**{**vars(args), "items": str(idx), "out": f"{stem}.ring{k}.json", "sheet": f"{stem}.ring{k}.jpg",
+            rt = args.refine_top if args.refine_top is not None else max(30, min(150, len(items) // 4))    # SIFT on more than the 30 best global scores
+            rk = argparse.Namespace(**{**vars(args), "refine_top": rt, "keep": max(args.keep, rt), "items": str(idx),    # --keep 80 capped SIFT at 80 (opus7 tanda4 t01)
+                                        "out": f"{stem}.ring{k}.json", "sheet": f"{stem}.ring{k}.jpg",
                                        "query_box": None, "images": None, "spread_headings": None, "panos": None, "toward": None,
                                        "headings": None, "offset": 0, "within": None, "spread": None, "all": True, "refine": "sift"})
             print(f"ring {k}: {inner:.0f}–{outer:.0f} m, {len(items)} views", file=sys.stderr)
@@ -627,6 +633,7 @@ def main() -> None:
     rg.add_argument("--center", required=True, help="lat,lon: the geocoded address, the press article's street, …")
     rg.add_argument("--radii", default="300,600,1200,2400", help="outer radius of each ring, m")
     rg.add_argument("--spacing", type=float, default=25, help="keep one panorama per this many metres (gsv.py cover)")
+    rg.add_argument("--spacing-near", type=float, default=8, help="the same for ring 1 only (a thinning of 25 m dropped the panorama of the photo)")
     rg.add_argument("--headings", default="0,90,180,270")
     rg.add_argument("--render", choices=["baidu", "gsv"], default="gsv")
     rg.add_argument("--pitch", type=float, default=0)
@@ -634,7 +641,7 @@ def main() -> None:
     rg.add_argument("--max-candidates", type=int, default=400)
     rg.add_argument("--keep", type=int, default=80)
     rg.add_argument("--method", choices=["dino", "clip", "both"], default="dino")
-    rg.add_argument("--refine-top", type=int, default=30)
+    rg.add_argument("--refine-top", type=int, default=None, help="SIFT on this many best global scores per ring (default: a quarter of the views, 30 to 150)")
     rg.add_argument("--min-inliers", type=int, default=15)
     rg.add_argument("--top", type=int, default=10)
     rg.add_argument("--out", required=True, help="summary JSON; per ring: <out>.ringN.index.json, .ringN.json, .ringN.jpg")

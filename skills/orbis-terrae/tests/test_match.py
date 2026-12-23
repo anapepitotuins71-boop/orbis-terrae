@@ -180,6 +180,43 @@ class RingTests(unittest.TestCase):
         self.assertEqual(s["found"]["ring"], 2)
         self.assertEqual(s["rings"][1]["views"], 2)
 
+    def test_ring_one_is_thinned_less_than_the_others(self):
+        # opus7 tanda1 t02: spacing 25 m dropped the panorama of the photo; ring 1 now asks the coverage layer for a denser set
+        import tempfile, json
+        seen = []
+        lat, lon = 44.11, 15.24
+        def rank(a):
+            Path(a.out).write_text(json.dumps([]))
+        def panos_in_bbox(*a, **k):
+            seen.append(a[4])
+            return [], 0
+        with tempfile.TemporaryDirectory() as t, patch.object(match, "cmd_rank", rank), patch("gsv.panos_in_bbox", panos_in_bbox, create=True):
+            import gsv  # noqa: F401
+            args = SimpleNamespace(query="q.jpg", center=f"{lat},{lon}", radii="300,600,1200", spacing=25, spacing_near=8, headings="0,180",
+                                   render="gsv", pitch=0, fov=100, max_candidates=400, keep=80, method="dino", refine_top=None, min_inliers=15,
+                                   top=10, out=str(Path(t) / "rings.json"), proxy=None, cache=Path(t))
+            match.cmd_rings(args)
+        self.assertEqual(seen, [8, 25, 25])
+
+    def test_refine_top_grows_with_the_views_unless_given(self):
+        import tempfile, json
+        lat, lon = 44.11, 15.24
+        m = 1 / 110574
+        panos = [(f"P{i:021d}", lat + (10 + i) * m, lon) for i in range(60)]           # 60 panoramas x 4 headings = 240 views in ring 1
+        got = []
+        def rank(a):
+            got.append(a.refine_top)
+            self.assertGreaterEqual(a.keep, a.refine_top)     # the global stage must keep at least what SIFT is asked to refine
+            Path(a.out).write_text(json.dumps([]))
+        for given, want in ((None, 60), (30, 30)):
+            with tempfile.TemporaryDirectory() as t, patch.object(match, "cmd_rank", rank), patch("gsv.panos_in_bbox", lambda *a, **k: (panos, 0), create=True):
+                import gsv  # noqa: F401
+                args = SimpleNamespace(query="q.jpg", center=f"{lat},{lon}", radii="300", spacing=25, spacing_near=8, headings="0,90,180,270",
+                                       render="gsv", pitch=0, fov=100, max_candidates=400, keep=40, method="dino", refine_top=given, min_inliers=15,
+                                       top=10, out=str(Path(t) / "rings.json"), proxy=None, cache=Path(t))
+                match.cmd_rings(args)
+            self.assertEqual(got[-1], want)
+
     def test_exhausts_the_radius_when_nothing_matches(self):
         ranked, s = self.run_rings(hit_ring=9)
         self.assertEqual(ranked, [["A"], ["B"], ["C"]])           # D at 5 km is outside the last radius

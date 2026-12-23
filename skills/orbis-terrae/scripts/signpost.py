@@ -7,11 +7,12 @@
 
 A sign that reads "15 POUILLY-S-L" says the camera is about 15 km by road from a place named Pouilly-…, not where it is.
 This lists every place matching the destination name, then every settlement at a straight-line distance that fits that road
-distance (default 0.5–1.05 × km: roads wind, signs round), optionally only those within --road-m of a road whose ref matches
---road (the yellow "D 2x" cartouche). The output feeds board.py add --from, gsv.py targets --points or match.py rings.
+distance (default 0.5–1.05 × km: roads wind, signs round); with --road those within --road-m of a road whose ref matches
+(the yellow "D 2x" cartouche) are ranked first and the rest stay on the list (--road-only drops them). The output feeds board.py add --from, gsv.py targets --points or match.py rings.
 
   signpost.py --to "^Pouilly-" --km 15 --country FR --out cands.json
-  signpost.py --to "^Pouilly-" --km 15 --country FR --road "^D 2[0-9]$" --out cands.json
+  signpost.py --to "^Pouilly-" --km 15 --country FR --road "^D 2[0-9]$" --out cands.json   # villages on a D 2x road first, the others after
+  signpost.py --to "^Pouilly-" --km 15 --country FR --road "^D 38$" --road-only            # drop the rest (only when the number is certain)
   signpost.py --to "^Zaragoza$" --km 42 --country ES --levels town,village
 
 Needs Nominatim (destinations) and Overpass (osm.py's servers and cache, small 'around' queries). Names are regular
@@ -102,16 +103,23 @@ def origins(dest: dict, km: float, lo: float, hi: float, levels: str, run) -> li
     return out
 
 
-def near_road(cands: list[dict], dest: dict, km: float, hi: float, road: str, road_m: float, run) -> list[dict]:
+def near_road(cands: list[dict], dest: dict, km: float, hi: float, road: str, road_m: float, run, keep_all: bool = False) -> list[dict]:
+    """Origins within road_m of a road whose ref matches. With keep_all every origin is returned: those on the road first (nearest
+    first, with road and road_m), the rest after them with road None, in their old order. A number read wrong must lower a village,
+    not delete it (opus6 tanda1 t03: 'D 2x' was D 38 and the filter dropped the true village, 103 m from the spot)."""
     la, lon = dest["wgs"]
     ql = f'[out:json][timeout:120];way["highway"]["ref"~"{_q(road)}",i](around:{km * hi * 1000:.0f},{la},{lon});out geom;'
     pts = [(p["lat"], p["lon"], w.get("tags", {}).get("ref", "")) for w in run(ql).get("elements", []) for p in w.get("geometry", [])]
-    keep = []
+    keep, rest = [], []
     for c in cands:
         hit = min(((dist_m(c["wgs"], p[:2]), p[2]) for p in pts), default=None)
         if hit and hit[0] <= road_m:
             keep.append({**c, "road": hit[1], "road_m": round(hit[0])})
-    return keep
+        else:
+            rest.append({**c, "road": None, "road_m": None})
+    if not keep_all:
+        return keep
+    return sorted(keep, key=lambda r: r["road_m"]) + rest
 
 
 def main() -> None:
@@ -120,7 +128,8 @@ def main() -> None:
     ap.add_argument("--km", type=float, required=True, help="distance on the sign, km")
     ap.add_argument("--country", help="ISO 3166-1 alpha-2: look for the destination only in this country")
     ap.add_argument("--query", help="plain text for the name search (default: --to without regex characters)")
-    ap.add_argument("--road", help="regex of the road ref on the sign, e.g. '^D 2[0-9]$': keep origins near such a road")
+    ap.add_argument("--road", help="regex of the road ref on the sign, e.g. '^D 2[0-9]$': origins near such a road come first; the others stay listed after them (--road-only drops them)")
+    ap.add_argument("--road-only", action="store_true", help="with --road: drop the origins that are not near such a road (the old behaviour; only for a ref read with certainty)")
     ap.add_argument("--road-m", type=float, default=400, help="max metres from an origin's node to that road")
     ap.add_argument("--min-ratio", type=float, default=0.5, help="straight-line / road distance, lower bound")
     ap.add_argument("--max-ratio", type=float, default=1.05, help="upper bound (signs round down and up)")
@@ -148,15 +157,19 @@ def main() -> None:
             cands = origins(d, args.km, args.min_ratio, args.max_ratio, args.levels, run)
             n0 = len(cands)
             if args.road:
-                cands = near_road(cands, d, args.km, args.max_ratio, args.road, args.road_m, run)
+                cands = near_road(cands, d, args.km, args.max_ratio, args.road, args.road_m, run, keep_all=not args.road_only)
         except SystemExit as e:      # osm.run gives up with SystemExit; one busy query must not drop the other destinations
             failed.append(d["name"])
             print(f"  {d['name']}: Overpass failed ({str(e)[:80]}…)", file=sys.stderr)
             continue
         print(f"  {d['name']}: {n0} settlements at {args.min_ratio * args.km:.1f}–{args.max_ratio * args.km:.1f} km"
-              + (f", {len(cands)} within {args.road_m:.0f} m of a road '{args.road}'" if args.road else ""))
+              + (f", {sum(1 for c in cands if c.get('road'))} within {args.road_m:.0f} m of a road '{args.road}'"
+                 + ("" if args.road_only else " (listed first; the rest follow)") if args.road else ""))
         rows += cands
-    rows.sort(key=lambda r: (r["to"], r["straight_km"]))
+    if args.road and not args.road_only:
+        rows.sort(key=lambda r: (r.get("road_m") is None, r.get("road_m") or 0, r["to"], r["straight_km"]))     # on the road first, nearest first
+    else:
+        rows.sort(key=lambda r: (r["to"], r["straight_km"]))
     for r in rows:
         print(f"    {r['name']} ({r['place']}) {r['wgs'][0]:.5f},{r['wgs'][1]:.5f}  {r['straight_km']} km to {r['to']}"
               + (f"  {r['road']} at {r['road_m']} m" if r.get("road") else ""))
@@ -165,7 +178,7 @@ def main() -> None:
     if failed:
         print(f"NOT SEARCHED (Overpass failed): {', '.join(failed)} → rerun later; cached queries are not repeated")
     if args.out:
-        args.out.write_text(json.dumps({f"{r['name']} (→{r['to']} {r['straight_km']} km)": r["wgs"] for r in rows},
+        args.out.write_text(json.dumps({f"{r['name']} (→{r['to']} {r['straight_km']} km)" + (f" [{r['road']} {r['road_m']} m]" if r.get("road") else ""): r["wgs"] for r in rows},
                                        ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"-> {args.out}")
     if failed:

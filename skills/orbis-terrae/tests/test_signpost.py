@@ -62,6 +62,40 @@ class Signpost(unittest.TestCase):
         self.assertEqual([c["name"] for c in kept], ["OnD24"])
         self.assertEqual(kept[0]["road"], "D 24")
 
+    def test_road_orders_the_candidates_and_does_not_drop_them(self):
+        # opus6 tanda1 t03: the cartouche was read 'D 2x' and was D 38; filtering by it dropped the village 103 m from the spot
+        dest = {"name": "P", "wgs": [47.0, 3.0]}
+        cands = [{"name": "TrueVillage", "wgs": [47.0 + 12 * KM, 3.0], "place": "village", "to": "P", "straight_km": 12.0},
+                 {"name": "OnD24", "wgs": [47.0 - 13 * KM, 3.0], "place": "village", "to": "P", "straight_km": 13.0}]
+        road = {"elements": [{"type": "way", "tags": {"ref": "D 24"}, "geometry": [{"lat": 47.0 - 13 * KM, "lon": 3.001}]}]}
+        kept = signpost.near_road(cands, dest, 15, 1.05, "^D 2[0-9]$", 400, lambda ql: road)
+        self.assertEqual([c["name"] for c in kept], ["OnD24"])                          # old behaviour kept for --road-only
+        ranked = signpost.near_road(cands, dest, 15, 1.05, "^D 2[0-9]$", 400, lambda ql: road, keep_all=True)
+        self.assertEqual([c["name"] for c in ranked], ["OnD24", "TrueVillage"])        # on the road first, the wrong-number village still there
+        self.assertIsNone(ranked[1]["road"])
+
+    def test_cli_road_ranks_and_road_only_filters(self):
+        import io
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        dests = [{"name": "P", "wgs": [47.0, 3.0]}]
+        nodes = {"elements": [{"type": "node", "lat": 47.0 + 12 * KM, "lon": 3.0, "tags": {"name": "TrueVillage", "place": "village"}},
+                              {"type": "node", "lat": 47.0 - 13 * KM, "lon": 3.0, "tags": {"name": "OnD24", "place": "village"}}]}
+        road = {"elements": [{"type": "way", "tags": {"ref": "D 24"}, "geometry": [{"lat": 47.0 - 13 * KM, "lon": 3.001}]}]}
+        def run(ql):
+            return road if "way[" in ql else nodes
+        def cli(*extra):
+            out = io.StringIO()
+            with patch.object(signpost, "destinations", lambda *a, **k: dests), patch.object(signpost.osm, "run", lambda ql, p, c: run(ql)), \
+                    patch.object(sys, "argv", ["signpost.py", "--to", "x", "--km", "15", "--road", "^D 2[0-9]$", *extra]), redirect_stdout(out), \
+                    redirect_stderr(io.StringIO()):
+                signpost.main()
+            return out.getvalue()
+        both = cli()
+        self.assertIn("TrueVillage", both)
+        self.assertLess(both.index("OnD24 (village)"), both.index("TrueVillage (village)"))
+        self.assertNotIn("TrueVillage", cli("--road-only"))
+
 
 if __name__ == "__main__":
     unittest.main()

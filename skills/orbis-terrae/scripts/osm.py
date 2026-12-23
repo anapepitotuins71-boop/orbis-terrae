@@ -145,6 +145,8 @@ def run(ql: str, proxy: str | None, cache: Path, timeout: int = 180, rounds: int
         for ep in ENDPOINTS:
             if ep == empty_from:
                 continue
+            if errs and ql.endswith("out center 501;"):
+                time.sleep(15)
             data, err = _post(ep, ql, proxy, timeout)
             if data is None:
                 errs[ep] = err
@@ -842,49 +844,86 @@ def cmd_ocr(args):
     data = json.loads(args.intake.read_text(encoding="utf-8"))
     if data.get("status", {}).get("ocr", "ok") != "ok":
         sys.exit("OCR failed. Rerun intake before searching.")
-    terms = {}
-    for item in data.get("ocr") or []:
-        text = item.get("text")
-        if isinstance(text, str) and (pattern := _ocr_pattern(text)):
-            terms.setdefault(pattern, text)
-        if len(terms) >= args.max_terms:
-            break
+    import _signs
+    import shlex
+    items = data.get("ocr") or data.get("items") or []
+    terms, filtered = _signs.readings(items, args.max_terms)
+    apply = getattr(args, "apply", False)
+    origin = (getattr(args, "origin", None) or "").strip()
+    if apply and (args.dry_run or not origin):
+        sys.exit("--apply requires --origin and a live search.")
     if not terms:
+        if args.out:
+            args.out.write_text(json.dumps(dict(status="abstain", filtered=filtered), ensure_ascii=False))
         sys.exit("No usable OCR text in intake.json. Read a tighter crop first.")
-    regex = "(" + "|".join(terms) + ")"
-    keys = "^(name(:[a-z-]+)?|brand|operator|addr:street)$"
-    boxes = [(s, w, n, e)] if e > w else [(s, w, n, 180), (s, -180, n, e)]
-    clauses = "".join(f'nwr[~"{keys}"~"{regex}",i]({a},{b},{c},{d});' for a,b,c,d in boxes if b < d)
-    ql = f"[out:json][timeout:60];({clauses});out center 101;"
-    report = dict(candidate=args.candidate, bbox=box, terms=list(terms.values()), query=ql, status="planned")
+    regex = _signs.patterns(terms)
+    tiles = list(_signs.tiles([s, w, n, e]))
+    budget = getattr(args, "max_tiles", 6)
+    queries = [_signs.query(tile, regex) for tile in tiles[:budget]]
+    uncovered = [dict(bbox=t, reason="tile budget") for t in tiles[budget:]]
+    ql = "\n".join(queries)
+    report = dict(candidate=args.candidate, bbox=box, terms=[t["text"] for t in terms], filtered=filtered,
+                  query=ql, queries=queries, uncovered=uncovered, status="planned")
     if not args.dry_run:
-        reply = run(ql, args.proxy, args.cache, timeout=60)
-        if reply.get("remark"):
-            sys.exit("Incomplete Overpass response. Narrow the board box and retry.")
-        hits = []
-        for element in reply["elements"][:100]:
-            ll = _center(element)
-            if not ll or not (-90 <= ll[0] <= 90 and -180 <= ll[1] <= 180):
-                sys.exit("Malformed Overpass location. Check the response before using it.")
-            tags = {k: v for k, v in element.get("tags", {}).items() if re.fullmatch(keys, k)}
-            if not tags:
-                sys.exit("Missing matching tags in Overpass response.")
-            hits.append(dict(osm=f"{element['type']}/{element['id']}", center=ll, tags=tags))
-        report.update(status="partial" if len(reply["elements"]) > 100 else "searched", hits=hits)
-        if report["status"] == "partial":
-            print("Warning: only the first 100 matches are shown. Narrow the search.", file=sys.stderr)
-        if not hits:
+        found = {}
+        complete = 0
+        for index, (tile, query) in enumerate(zip(tiles, queries)):
+            if index and args.cache and not (args.cache / (hashlib.sha1(query.encode()).hexdigest()[:16] + ".json")).exists():
+                time.sleep(8)
+            try:
+                reply = run(query, args.proxy, args.cache, timeout=60, rounds=1)
+                if not _valid_reply(reply) or reply.get("remark"):
+                    raise ValueError("Incomplete Overpass response")
+                elements = reply["elements"]
+                if len(elements) > 500:
+                    uncovered.append(dict(bbox=tile, reason="response cap"))
+                for element in elements[:500]:
+                    ll = _center(element)
+                    if not ll or not (-90 <= ll[0] <= 90 and -180 <= ll[1] <= 180):
+                        raise ValueError("Malformed Overpass location")
+                    tags = {k: v for k, v in element["tags"].items() if re.fullmatch(_signs.KEYS, k)}
+                    if not tags or not all(isinstance(v, str) for v in tags.values()):
+                        raise ValueError("Missing or invalid matching tags")
+                    oid = f"{element['type']}/{element['id']}"
+                    if oid in found:
+                        continue
+                    score, reading, field, value = _signs.score(terms, tags)
+                    if score < _signs.THRESHOLD:
+                        continue
+                    photo = board.get("photo") or data.get("image") or "photo.jpg"
+                    command = shlex.join(["uv", "run", str(Path(__file__).with_name("match.py")), "rings",
+                                          "--query", photo, f"--center={ll[0]},{ll[1]}",
+                                          "--out", "rings-"+oid.replace("/", "-")+".json"])
+                    found[oid] = dict(osm=oid, center=ll, tags=tags, score=score, reading=reading,
+                                      field=field, value=value, next=command)
+                complete += 1
+            except (SystemExit, ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+                uncovered.append(dict(bbox=tile, reason=str(exc)))
+        hits = sorted(found.values(), key=lambda h: (-h["score"], h["osm"]))
+        for hit in hits:
+            hit["lr"] = round(1 + (2 if uncovered or len(hits)>1 else 5)*hit["score"]**5, 3)
+        report.update(status="partial" if uncovered else "searched", hits=hits)
+        if uncovered:
+            report["note"] = "Incomplete search. Review uncovered tiles before drawing conclusions."
+            if not complete:
+                report["status"] = "failed"
+                if args.out:
+                    args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+                sys.exit("Incomplete Overpass response. " + str(uncovered))
+        elif not hits:
             report["note"] = "No matches for these readings. This cannot exclude the candidate."
+        if apply:
+            _signs.record(args.board, board, args.candidate, origin, args.intake, hits)
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         args.out.write_text(rendered, encoding="utf-8")
     if args.json:
         print(rendered)
     else:
-        print(f"{report['status']} {args.candidate}: {', '.join(terms.values())}")
+        print(f"{report['status']} {args.candidate}: {', '.join(report['terms'])}")
         print(ql)
         for hit in report.get("hits", []):
-            print(hit["osm"], hit["center"], hit["tags"])
+            print(hit["osm"], hit["center"], hit["score"], hit["tags"], hit["next"])
         if report.get("note"):
             print(report["note"])
 
@@ -912,6 +951,9 @@ def main() -> None:
     o.add_argument("intake", type=Path, help="intake.json with OCR text")
     o.add_argument("--board", type=Path, default=Path("board.json"))
     o.add_argument("--candidate", required=True, help="open board candidate with a local scan_bbox or bbox")
+    o.add_argument("--max-tiles", type=int, choices=range(1, 7), default=6)
+    o.add_argument("--apply", action="store_true", help="record reviewed sign readings and point candidates")
+    o.add_argument("--origin", help="stable physical sign identifier for --apply")
     o.add_argument("--max-terms", type=int, choices=range(1, 9), default=4, help="maximum distinct readings to send")
     o.add_argument("--dry-run", action="store_true", help="review the query without contacting Overpass")
     o.add_argument("--json", action="store_true", help="print JSON instead of text")

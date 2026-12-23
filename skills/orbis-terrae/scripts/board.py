@@ -342,6 +342,8 @@ def _inherited(b: dict, name: str, own_clues: set[str], parents: dict[str, str] 
         seen.add(n)
         todo += kids.get(n, [])
         for e in b["evidence"]:
+            if e.get("scope") == "point":  # A local sign search presupposes the parent box.
+                continue
             if e["candidate"] == n and e["lr"] > 1 and e["clue"] not in own_clues and e["lr"] > best.get(e["clue"], {}).get("lr", 1):
                 best[e["clue"]] = {**e, "via": n}
     return list(best.values())
