@@ -73,3 +73,5 @@ jobs:
         run: |
           python3 tools/build_platform_packs.py
           python3 tools/test_platform_packs.py
+      - name: claude.ai skill zip
+        run: uv run tools/test_claude_skill.py
