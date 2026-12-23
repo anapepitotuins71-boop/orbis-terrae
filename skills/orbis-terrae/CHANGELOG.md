@@ -88,6 +88,14 @@ Judgment rules learnt on three street-view screenshots that resisted (u1, u2, u3
 - E · tiles.sheet rechaza una celda sin imágenes legibles.
 - F · survey exige más apoyo geométrico, filtra bordes, informa del acuerdo y propaga incertidumbre de horizonte y focal estimada.
 - F · ground y height propagan las desviaciones de las medidas a intervalos aproximados del 95 %.
+- `listings.py` (opus7): business name → coordinates from Overture Places (open parquet over HTTP with DuckDB, no key), `--place/--near/--bbox`, the searched name required in the result like `poi.py`; `--in-address` lists the cities with a business at "74 Lê Duẩn"; `--address` geocodes a street (Nominatim, then Photon). `--out` writes `{name: [lat, lon]}` for `board.py add --from` and `match.py rings`. Opus6 left 6 of 9 legible shop names without a point because OSM lacked them; on that development set Overture finds 3 of 7 (Livraria São Luiz 29 m, KRT 52 m, Sibella Shisha).
+- `listings.py --place` takes the first boundary/place result of the geocoder, not a street of the same name ('Foldal, Norway' gave a street in Trondheim; opus7 tanda2 t03).
+- `listings.py --category <regex>` keeps only places of a matching Overture category, to cut homonyms before ringing each (36 'Da Vinci' over Greece → 10 restaurants/eateries; the sign said 'Italian restaurant', opus7 tanda8 t03).
+- `listings.py` warns when more places match than `--limit` lists and writes (63 'Forno Antico' bakeries in Sicily, 20 written, and the tool said "All 20 places are candidates"; opus7 tanda9 t06).
+- `listings.py --in-phone` (a listed number must end with the digits read in the photo, up to 9 with the area code; a 7-digit substring matched six Greek numbers of other towns) and whole-word matching for short words ('Sol Salon' no longer matches 'Sola Salons').
+- `references/judgment.md`: rank sign-post villages with a 0–150 m ring each, not one global `rank --all` (Pouilly: 72nd → 1st, 183 inliers vs 12).
+- `match.py rings`: ring 1 is thinned at `--spacing-near` (8 m) instead of 25 m and SIFT runs on a quarter of the views (30–150) unless `--refine-top` is given. The global stage keeps at least that many views (`--keep 80` had capped SIFT at 80 of 2636 views and dropped a panorama 8 m from the photo, opus7 tanda4 t01). At 25 m the panorama of the photo was dropped and its neighbour faced the other side of the street (opus7 tanda1 t02: 0 inliers; 450 at 6 m).
+- `signpost.py --road` ranks the origins (on the road first, nearest first) and keeps the rest; `--road-only` is the old filter. A cartouche read as D 2x was D 38 and the filter dropped the village 103 m from the spot (opus6 tanda1 t03).
 
 ## v2.2 (unreleased)
 

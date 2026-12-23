@@ -1,0 +1,21 @@
+{
+ "_note": "Rows recorded 2026-12-16 from Overture Places release 2026-12-16.0 (listings.py, informes/opus7 development set). Offline fixtures.",
+ "livraria_ponta_grossa": [
+  {"name": "Livraria São Luiz", "brand": null, "lat": -25.09305, "lon": -50.16008, "street": "Praca Barão do Rio Branco, 258", "locality": "Ponta Grossa", "country": "BR", "confidence": 0.9854753518104553, "category": "books_music_and_video_store"},
+  {"name": "Livraria São Luiz", "brand": null, "lat": -25.09334, "lon": -50.16128, "street": "Rua do Rosário, 826", "locality": "Ponta Grossa", "country": "BR", "confidence": 0.66845703125, "category": "books_music_and_video_store"},
+  {"name": "Colégio Diocesano São Luiz", "brand": null, "lat": -25.08426, "lon": -50.16745, "street": "Rua Princs Isabel, 179", "locality": "Ponta Grossa", "country": "BR", "confidence": 0.38625210523605347, "category": "school"},
+  {"name": "Verbo Livraria", "brand": null, "lat": -25.09436, "lon": -50.16369, "street": "Av. Visc. de Taunay, 29 - Sl 2", "locality": "Ponta Grossa", "country": "BR", "confidence": 0.9861752957105636, "category": "books_music_and_video_store"},
+  {"name": "Livraria São Luiz", "brand": null, "lat": -25.09305, "lon": -50.16008, "street": "Praca Barão do Rio Branco, 258", "locality": "Ponta Grossa", "country": "BR", "confidence": 0.9, "category": "books_music_and_video_store"}
+ ],
+ "disk_gas_mato_grosso": [
+  {"name": "Disk Geladinha", "brand": null, "lat": -12.5404, "lon": -55.7397, "street": null, "locality": "Sorriso", "country": "BR", "confidence": 0.5, "category": "food"},
+  {"name": "Casa de Carne Nova Era-Arap", "brand": null, "lat": -15.46819, "lon": -58.34992, "street": "Avenida Marechal Rondon", "locality": "Araputanga", "country": "BR", "confidence": 0.4, "category": "butcher"},
+  {"name": "J.Testa Disk Entulho", "brand": null, "lat": -11.893, "lon": -55.4923, "street": null, "locality": "Sinop", "country": "BR", "confidence": 0.4, "category": "waste"}
+ ],
+ "krt_queensland": [
+  {"name": "KRT Automotive", "brand": null, "lat": -24.563654, "lon": 149.97641, "street": "21-23 Okano St", "locality": "Moura", "country": "AU", "confidence": 0.82, "category": "auto_dealer"}
+ ],
+ "address_araputanga": [
+  {"name": "Avenida Marechal Rondon, Araputanga, Mato Grosso, Região Centro-Oeste, 78260-000, Brasil", "lat": "-15.471743", "lon": "-58.349303", "boundingbox": ["-15.4720", "-15.4700", "-58.3500", "-58.3490"]}
+ ]
+}
