@@ -10,6 +10,9 @@ A pack is a folder regions/<cc>/ (cc = ISO 3166-1 alpha-2, lower case) holding o
   clues.md      clue entries in the shared entry format
   data/*.json   lookup tables in the shared prefix-table format
   tests.json    lookup cases: input → expected matches
+A distributed copy may keep the JSON files of every pack in one regions/packs.json, {cc: {relative path: content}}, with only the
+documents left in the folders (tools/build_claude_skill.py does it to fit claude.ai's file limit); a file in the folder wins.
+
 Packs never contain code. The core scripts read the manifest; a lookup kind a pack doesn't declare is reported as unsupported, never answered from another country's table.
 
   list              installed packs: code, name, status, lookups, clue entries
@@ -51,6 +54,29 @@ def _dirs() -> list[Path]:
     return [ROOT, *extra]
 
 
+_BUNDLES: dict[Path, dict] = {}
+
+
+def _bundle(base: Path) -> dict:
+    """{cc: {relative path: content}} from base/packs.json, or {} when the packs are plain folders."""
+    if base not in _BUNDLES:
+        f = base / "packs.json"
+        _BUNDLES[base] = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    return _BUNDLES[base]
+
+
+def has_json(d: Path, rel: str) -> bool:
+    return (d / rel).is_file() or rel in _bundle(d.parent).get(d.name, {})
+
+
+def read_json(d: Path, rel: str):
+    """A JSON file of the pack in folder d, from the folder or from the bundle beside it."""
+    f = d / rel
+    if not f.is_file() and has_json(d, rel):
+        return _bundle(d.parent)[d.name][rel]
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
 def packs(reload: bool = False) -> dict[str, dict]:
     """{code: manifest + {"dir": Path}} for every installed pack (folders starting with _ are templates, skipped)."""
     global _CACHE
@@ -61,11 +87,10 @@ def packs(reload: bool = False) -> dict[str, dict]:
         if not base.is_dir():
             continue
         for d in sorted(base.iterdir()):
-            f = d / "region.json"
-            if d.name.startswith(("_", ".")) or not f.is_file():
+            if d.name.startswith(("_", ".")) or not has_json(d, "region.json"):
                 continue
             try:
-                m = json.loads(f.read_text(encoding="utf-8"))
+                m = dict(read_json(d, "region.json"))
             except ValueError:
                 continue
             m["dir"] = d
@@ -122,7 +147,7 @@ _TABLES: dict[Path, dict] = {}
 def load_table(pack: dict, rel: str) -> dict:
     f = pack["dir"] / rel
     if f not in _TABLES:
-        _TABLES[f] = json.loads(f.read_text(encoding="utf-8"))
+        _TABLES[f] = read_json(pack["dir"], rel)
     return _TABLES[f]
 
 
@@ -290,7 +315,7 @@ def lookup(kind: str, value: str, country: str | None = None) -> dict:
 
 def admin_items(pack: dict) -> list[dict]:
     rel = pack.get("admin_table")
-    if not rel or not (pack["dir"] / rel).is_file():
+    if not rel or not has_json(pack["dir"], rel):
         return []
     try:
         items = load_table(pack, rel).get("items") or []
@@ -593,11 +618,11 @@ def _lint_entries(f: Path, rel: str, errs: list, warns: list) -> None:
 
 def _lint_table(pack: dict, kind: str, spec: dict, errs: list, warns: list) -> None:
     f = pack["dir"] / spec.get("file", "")
-    if not f.is_file():
+    if not has_json(pack["dir"], spec.get("file", "")):
         errs.append(f"lookups.{kind}: {spec.get('file')} not found")
         return
     try:
-        t = json.loads(f.read_text(encoding="utf-8"))
+        t = read_json(pack["dir"], spec["file"])
     except ValueError as exc:
         errs.append(f"{spec['file']}: invalid JSON ({exc})")
         return
@@ -628,7 +653,7 @@ def _lint_table(pack: dict, kind: str, spec: dict, errs: list, warns: list) -> N
         return
     if meta.get("count") is not None and meta["count"] != len(entries):
         errs.append(f"{spec['file']}: _meta.count {meta['count']} != {len(entries)} entries")
-    if f.stat().st_size > 8 * 1024 * 1024:
+    if f.is_file() and f.stat().st_size > 8 * 1024 * 1024:
         warns.append(f"{spec['file']}: over 8 MB")
     # Row provenance: a row that was once in doubt lives in _meta.unverified_rows, never in entries; a row that was
     # promoted out of doubt names its sources, and _meta.row_sources_required lists the keys that must keep doing so.
@@ -678,11 +703,10 @@ def _lint_table(pack: dict, kind: str, spec: dict, errs: list, warns: list) -> N
 
 def _lint_admin(pack: dict, errs: list) -> None:
     rel = pack["admin_table"]
-    f = pack["dir"] / rel
-    if not f.is_file():
+    if not has_json(pack["dir"], rel):
         errs.append(f"admin_table: {rel} not found")
         return
-    t = json.loads(f.read_text(encoding="utf-8"))
+    t = read_json(pack["dir"], rel)
     meta = t.get("_meta") or {}
     for k in ("source", "fetched", "license"):
         if not meta.get(k):
@@ -703,14 +727,13 @@ def _lint_admin(pack: dict, errs: list) -> None:
 
 
 def _lint_tests(pack: dict, errs: list) -> None:
-    f = pack["dir"] / "tests.json"
     kinds = set(pack.get("lookups") or {})
     if not kinds:
         return
-    if not f.is_file():
+    if not has_json(pack["dir"], "tests.json"):
         errs.append("tests.json is required when the pack has lookups (at least one case per lookup kind)")
         return
-    cases = json.loads(f.read_text(encoding="utf-8"))
+    cases = read_json(pack["dir"], "tests.json")
     seen = set()
     for c in cases:
         seen.add(c.get("kind"))

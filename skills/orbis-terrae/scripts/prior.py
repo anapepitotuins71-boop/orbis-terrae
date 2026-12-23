@@ -55,6 +55,7 @@ DATA_DIR = HERE.parent / "data"
 GEOPRIOR_DIR = DATA_DIR / "geoprior"
 
 sys.path.insert(0, str(HERE))
+import _grids  # noqa: E402
 import clues as clues_mod  # noqa: E402
 import patterns as patterns_mod  # noqa: E402
 import plants as plants_mod  # noqa: E402
@@ -185,10 +186,10 @@ def load_geoprior(data_dir: Path = GEOPRIOR_DIR) -> GeopriorData:
         return _CACHED_DATA
     npz_path = data_dir / "geoprior_025.npz"
     meta_path = data_dir / "meta.json"
-    if not npz_path.exists() or not meta_path.exists():
+    if not _grids.exists(npz_path) or not meta_path.exists():
         sys.exit(f"Geoprior data missing in {data_dir}: run `uv run tools/build_geoprior.py` first")
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    z = np.load(npz_path)
+    z = _grids.load(npz_path)
     gdeg = float(meta["_meta"]["grid_deg"])
     nr = int(meta["_meta"]["n_rows"])
     nc = int(meta["_meta"]["n_cols"])
@@ -541,8 +542,8 @@ def _soil_colour(n_cells: int) -> dict[str, np.ndarray] | None:
     if _SOILCOLOR is None:
         f = GEOPRIOR_DIR / "soilcolor_025.npz"
         _SOILCOLOR = {}
-        if f.exists():
-            with np.load(f) as z:
+        if _grids.exists(f):
+            with _grids.load(f) as z:
                 _SOILCOLOR = {k: z[k] for k in ("rg_p90", "bare")}
     if not _SOILCOLOR or len(_SOILCOLOR["bare"]) != n_cells:
         return None
