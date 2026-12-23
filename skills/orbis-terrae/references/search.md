@@ -4,6 +4,8 @@ Use at Step 1 (reverse search right after `intake.py`) and again at Step 3 (sear
 
 ## 1. Reverse image search
 
+Before selecting a file in the user's browser, inspect the service account indicator. If signed in, ask once for this case and service, or use a fresh signed-out window. If the account state is unclear, use a verified signed-out session. Record each service that actually received the original or a crop (including Yandex, Baidu and Lens). Distinguish skipped searches and failures before upload. Omit account identifiers from the report.
+
 Keep the original for context and record each crop box in the upright image frame. Make separate queries so that a generic feature cannot overwhelm the distinctive one.
 
 - **Sign**. Keep the entire lettering, emblem and a small border. Rectify perspective if needed. Compare the literal reading with a flipped crop only if orientation is uncertain.

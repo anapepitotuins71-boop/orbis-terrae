@@ -91,6 +91,12 @@ Judgment rules learnt on three street-view screenshots that resisted (u1, u2, u3
 
 Sixteen new packs: CO, PE, CL, EC, UY, NL, BE, SE, NO, FI, CZ, RO, NG, KE, MY, TW (stubs, data from Wikipedia on 2026-12-12). Lookups only where the code is still geographic: area codes (CO, PE, NL, BE, SE, NG, KE, MY, TW), plates (EC, UY, NO, CZ, RO). Everything else is clues only, with the reason written in each `clues.md`. The platform exports (docs/, platforms/) still say 34 countries until they are rebuilt.
 
+### Skyline uncertainty and follow-up
+
+- Fit reports cluster separation, the accepted camera samples, R90 and wrapped heading range. View warns about foreground terrain and supports a measured camera lift.
+- Massif search generates fixed-focal observer hypotheses from elevation. Viewpoint search re-scores mapped landmarks inside the fit footprint.
+- The board imports fit areas, blocks unresolved infrastructure, uses regional admin tables first, and finalizes a report with uncertainty and upload history.
+
 ### Intake
 
 Step 1 is more accurate and its clues reach the board on their own.
