@@ -1890,7 +1890,7 @@ def cmd_ingest(args, p: Path) -> None:
         elif kind in ("revimg-place", "revimg-city"):
             follow.append(f"{kid}: `poi.py \"{c.get('value')}\"` for coordinates; image-search tags are a lead, not evidence")
         elif kind == "phone-local":
-            follow.append(f"{kid}: once the country is known, `board.py apply --kind area-code --value <prefix> --clue {kid}`")
+            follow.append(f"{kid}: once the country is known, `board.py apply --kind area-code --value <prefix> --clue {kid}`; `places.py --country <cc> --phone {c.get('value')}` finds the business")
         elif kind == "ai-generated":
             follow.append(f"{kid}: AI-generation markers: tell the user before spending effort on a place that may not exist")
         elif kind == "sun":

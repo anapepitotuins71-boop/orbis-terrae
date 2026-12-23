@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased: reading signs and finding the business
+
+- `ocr.py` reads eleven kinds of writing outside macOS (`scripts/_ppocr.py`: PP-OCRv5, one recognizer per writing system, models pinned by sha256, ~105 MB once). Before, everything but Chinese and English needed Tesseract, and on Python 3.13 pip resolved the old RapidOCR 1.2.3 (PP-OCRv3). A line is read in the script proven elsewhere in the photo ("Kcepokc" → Ксерокс). RapidOCR stays as the fallback; Tesseract as the second reader.
+- New `scripts/places.py`: names, streets, phones and web sites read in the photo → the spots where they coincide, over Overture Maps places (~99 million businesses). `strong` needs an exact phone or web site, or two separate things read, with no close rival; everything else is a `lead`.
+- `_textclues.py`: national phone numbers without trunk 0 (Spain, Poland, the Americas) and five-pair French numbers are read; "wwwrelaxico.bo" is a domain; a lone ã is no longer Portuguese (it was a misread Romanian ă); two Thai letters from one pass are not a clue.
+- Measured on street photos with known position (`informes/texto-carteles.md`): right country from the text 1 → 14 of 66; exact spot in the first ten 5 → 8 of 36 on unedited OCR, 10 of 25 with the signs read by eye (OSM name search: 6 of 25).
+
 ## Unreleased: searching by the ground, and from the ground to the sky
 
 - New `scripts/paving.py` and `data/paving.json`: 21 pavement designs, manhole covers and street-name plates with sources, counterexamples, the cities that have them and Street View reference views. `rank` compares a pavement crop with them, `flatten` gives the view from above and the tile size, `search` runs the web searches, `where` lists the cities. `patterns.py` and `board.py pattern` know the same entries (`tests/test_paving.py`).

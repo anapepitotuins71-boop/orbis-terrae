@@ -170,10 +170,15 @@ DOMAIN_RX = re.compile(r"(?<![@\w.\-])(?:https?://)?(?:www\.)?((?:[a-z0-9](?:[a-
 EMAIL_RX = re.compile(r"[a-z0-9._%+\-]+@((?:[a-z0-9\-]+\.)+([a-z]{2,12}))")
 # International number: a real '+', or '00' that starts a token (never the decimals of 10.00 or the minutes of 18:00)
 PHONE_INTL_RX = re.compile(r"(?:(?<![\w+])(\+)|(?<![\w.,:/\-])(00)(?=[1-9]))\s?\(?(\d{1,3})\)?[\s.\-/]*(\d[\d\s.\-/()]{5,16}\d)")
-PHONE_LOCAL_RX = re.compile(r"(?<![\d+])(\(?0\d{1,4}\)?[\s.\-/]?\d{2,4}[\s.\-]?\d{2,4}(?:[\s.\-]?\d{2,4})?)(?!\d)")
+PHONE_LOCAL_RX = re.compile(r"(?<![\d+])(0\d(?P<sep>[ .\-])\d\d(?:(?P=sep)\d\d){3}|\(?0\d{1,4}\)?[\s.\-/]?\d{2,4}[\s.\-]?\d{2,4}(?:[\s.\-]?\d{2,4})?)(?!\d)")
+# National numbers without a trunk 0 (Spain, Italy's mobiles, Poland, Czechia, Portugal, the Americas ...): any grouping next to a phone word,
+# otherwise only the usual groupings (976 12 34 56, 976 123 456, 22 123 45 67, (555) 123-4567), never dotted thousands
+PHONE_BARE_RX = re.compile(r"(?<![\d+.,/\-])(\(?[1-9]\d{0,3}\)?(?:[\s.\-/]?\d{2,4}){2,4})(?![\d])")
+PHONE_GROUPED_RX = re.compile(r"\d{3}([ \-])\d{3}\1\d{3}|\d{3}([ .\-])\d{2}\2\d{2}\2\d{2}|\d{2}([ \-])\d{3}\3\d{2}\3\d{2}|"
+                              r"\(\d{2,3}\) ?\d{3,5}[ \-]\d{4}|\d{3}-\d{3,4}-\d{4}")
 PHONE_CUE = re.compile(r"(?i)\b(?:tel|tél|telf?|teléfono|telefone?|phone|ph|mob|mobile|fax|tlf|тел|факс)\b\.?|☎|📞|电话|電話|手机|携帯|전화")
 # Dates and clock times (blanked before looking for phone numbers); "123-45-67" is a phone number, not a date
-DATE_TIME_RX = re.compile(r"\b(?:\d{1,2}[./\-]\d{1,2}[./\-](?:19|20)\d{2}|(?:19|20)\d{2}[./\-]\d{1,2}[./\-]\d{1,2}|\d{1,2}\.\d{1,2}\.\d{2})\b"
+DATE_TIME_RX = re.compile(r"\b(?:\d{1,2}[./\-]\d{1,2}[./\-](?:19|20)\d{2}|(?:19|20)\d{2}[./\-]\d{1,2}[./\-]\d{1,2}|(?<![\d.])\d{1,2}\.\d{1,2}\.\d{2}(?!\.\d))\b"
                           r"|\b\d{1,2}:\d{2}(?::\d{2})?\b")
 # ccTLDs that are also ordinary words: a bare "Check.in", "Tel.no", "Open.It" is not a domain
 WORDY_TLD = {"in", "it", "no", "by", "at", "be", "us", "de", "me", "to", "is", "as", "am", "do", "go", "so", "my", "on", "an", "or",
@@ -308,14 +313,23 @@ def from_ocr(items: list[dict]) -> list[dict]:
                 digits = re.sub(r"\D", "", num)
                 if not (7 <= len(digits) <= 12) or re.fullmatch(r"0+", digits):
                     continue
-                if not cue and not (9 <= len(digits) <= 11 and re.search(r"[\s\-]", num.strip())):
+                if not cue and not (9 <= len(digits) <= 11 and re.search(r"[\s\-]|\d\.\d\d\.\d\d\.\d\d", num.strip())):
                     continue
                 add({"kind": "phone-local", "value": digits, "text": f"phone number in national format {num.strip()} (area code needs the country)",
                      "status": st, "source": src})
+            for m in PHONE_BARE_RX.finditer(PHONE_LOCAL_RX.sub(" # ", tp)):
+                num = m.group(1).strip()
+                digits = re.sub(r"\D", "", num)
+                if 7 <= len(digits) <= 11 and (cue or PHONE_GROUPED_RX.fullmatch(num)):
+                    add({"kind": "phone-local", "value": digits, "text": f"phone number in national format {num} (area code needs the country)",
+                         "status": st, "source": src})
         # domains and e-mail addresses
         for rx, what in ((EMAIL_RX, "e-mail"), (DOMAIN_RX, "domain")):
             for m in rx.finditer(t if what == "domain" else low):
                 dom, tld = m.group(1).lower(), m.group(2).lower()
+                glued = what == "domain" and bool(re.match(r"www[a-z0-9\-]{3,}\.", dom))      # OCR lost the dot: "wwwrelaxico.bg"
+                if glued:
+                    dom = re.sub(r"^ww+", "", dom)
                 whole = m.group(0)
                 if what == "domain":
                     if re.fullmatch(r"[\d.]+", dom.rsplit(".", 1)[0]) or len(dom) < 5:
@@ -332,6 +346,9 @@ def from_ocr(items: list[dict]) -> list[dict]:
                     c.update(countries=countries, lr=2, text=c["text"] + "; a free-mail/portal host, weak")
                 elif countries:
                     c.update(countries=countries, lr=5 if len(countries) == 1 else 3, seed=True)
+                    if glued:                              # the same bad reading gave ".bo" for ".bg": a hint, not a country
+                        c.update(status="inferred", lr=2)
+                        c.pop("seed")
                 add(c)
         # currency
         named = set()
@@ -384,6 +401,8 @@ def from_ocr(items: list[dict]) -> list[dict]:
             continue
         share = k / total
         best = max((i for i in items if rx.search(i.get("text", ""))), key=lambda i: i.get("conf", 0), default={})
+        if k < 3 and max((i.get("agree", 1) for i in items if rx.search(i.get("text", ""))), default=2) < 2:
+            continue                    # two letters seen by a single pass: a figure or a logo read as Thai "ซี"
         c = {"kind": "script", "value": n, "text": f"{n} script ({k} characters, {share:.0%} of the text read)", "status": _status(best) if best else "inferred",
              "source": _src(best) if best else ""}
         if countries:
@@ -409,6 +428,8 @@ def from_ocr(items: list[dict]) -> list[dict]:
             continue
         if lang.startswith("Croatian") and any(ch in low_all for ch in LETTERS[0][1]):
             continue                    # đ belongs to Vietnamese there
+        if lang == "Portuguese" and (not re.search("[ãõ][oe]", low_all) or any(ch in low_all for ch in LETTERS[0][1])):
+            continue                    # a lone ã is as often a misread Romanian ă ("DUMINICÃ"), or Vietnamese
         c = {"kind": "language", "value": lang, "text": f"{lang} letters {''.join(hit)}", "status": "inferred", "source": "OCR text"}
         best = max((i for i in items if any(ch in i.get("text", "").lower() for ch in hit)), key=lambda i: i.get("conf", 0), default=None)
         if best:

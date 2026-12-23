@@ -39,6 +39,7 @@ SERVICES = {
     "Overpass": "https://overpass-api.de/api/status",
     "Elevation tiles": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/0/0/0.png",
     "Hugging Face": "https://huggingface.co/",
+    "Overture places": "https://overturemaps-us-west-2.s3.amazonaws.com/?list-type=2&prefix=release/&delimiter=/",
 }
 
 
@@ -190,7 +191,8 @@ def diagnose(network: bool, proxy: str | None) -> dict:
     route = "configured proxy" if resolve_proxy(proxy) else "direct"
     rows.append(check("Service connection", "PASS", f"Using {route}."))
     rows.append(asyncio.run(browser_check(proxy)))
-    rows.append(check("OCR", "INFO", "Apple Vision preferred; RapidOCR fallback." if sys.platform == "darwin" else "RapidOCR backend (Chinese and English).",
+    rows.append(check("OCR", "INFO", "Apple Vision preferred; PP-OCRv5 fallback." if sys.platform == "darwin" else
+                      "PP-OCRv5 (10 writing systems, ~105 MB from Hugging Face on first use); RapidOCR (Chinese and English) if it can't be downloaded.",
                       "uv run ocr.py <photo> tests recognition; this check does not install or run OCR."))
     rows.append(tesseract_check())
     rows.append(check("ML models", "INFO", "Not loaded. match.py and sat_scan.py download model weights on first use; allow time and disk space."))

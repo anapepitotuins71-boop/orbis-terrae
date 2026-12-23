@@ -46,7 +46,9 @@ Cómo leer las dos últimas filas:
 - `_net.py`: si `GEO_PROXY` no está definido, se ignora `HTTPS_PROXY`. Detrás de un proxy obligatorio (empresas, algunos entornos en la nube) fallan todas las descargas.
 
 ### 3.3 OCR y pistas de texto (falsos positivos)
-- El OCR de escrituras no latinas (cirílico, tailandés, árabe…) depende de que Tesseract tenga instalados esos idiomas. Si no los tiene, esas líneas no se leen.
+- Fuera de macOS, `ocr.py` lee latín con acentos, cirílico, griego, coreano, tailandés, árabe, devanagari, tamil, telugu, chino y japonés (PP-OCRv5; descarga ~105 MB la primera vez). Hebreo, georgiano, armenio, bengalí y jemer siguen dependiendo de Tesseract. Tarda el doble que antes (17 s por foto en vez de 9 s).
+- El lector sigue fallando con letras pequeñas, borrosas o de fantasía: conviene corregir las lecturas a ojo antes de buscar. Un símbolo mal leído todavía puede apuntar a un país equivocado ("£" en un letrero mexicano).
+- `places.py` necesita saber el país y solo encuentra lo que está en Overture: que un negocio no salga no descarta el sitio. Una cadena (Sparkasse, Mondadori) sola no localiza nada, y un teléfono o web identifica el negocio, no siempre el lugar de la foto. Estados Unidos, India y Brasil son grandes: mejor con `--bbox`.
 - Ya se corrigieron estos falsos positivos:
   - precios y horas leídos como teléfonos;
   - "Check.in" tomado como dominio;
