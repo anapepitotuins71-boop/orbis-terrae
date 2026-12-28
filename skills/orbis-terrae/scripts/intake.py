@@ -329,7 +329,9 @@ def _collect_text(q_dir: Path, previous=None) -> list[dict]:
             d = json.loads(jf.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             continue
-        out.append({"query": d.get("query"), "engine": d.get("engine"), "error": d.get("error"), "links": [] if d.get("error") or d.get("refused") else (d.get("links") or [])[:6],
+        # Bing answers automated browsers with unrelated filler: that search was not done, and its links must not become clues
+        error = d.get("error") or ("results off topic, search not done" if d.get("off_topic") else None)
+        out.append({"query": d.get("query"), "engine": d.get("engine"), "error": error, "links": [] if error or d.get("refused") else (d.get("links") or [])[:6],
                     "shot": jf.with_suffix(".png").name if _new_output(jf.with_suffix(".png"), previous) else None})
     return out
 

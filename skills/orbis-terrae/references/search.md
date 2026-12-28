@@ -65,6 +65,8 @@ uv run scripts/osm.py ocr intake/intake.json --candidate "Sol" --dry-run --out p
 uv run scripts/osm.py ocr intake/intake.json --candidate "Sol" --out hits.json
 ```
 
+Photos by words, outside China (the scene described in the local language): `revimg.py --query "igreja azulejos azuis largo" --text-engines yandeximg,bingimg --out-dir q/`. Open the screenshot: Yandex gives no titles. A search marked `off topic` (filler that Bing gives to automated browsers) counts as not done.
+
 Check the proposed terms and bounding box before sending them. The OSM query searches name, local names, brand, operator and street address. It expands common street-type terms in Spanish, Catalan, Galician, Basque and Portuguese. Verify each OCR reading by eye. A business chain may have other branches. A way or relation centre can lie outside the box even when part of it intersects the box.
 
 ### Coverage log
@@ -134,6 +136,13 @@ Suits objects that "you can't name, but have a rare shape" (the v004 fountain).
   5. Add the filtered street segments to the board in one go with `board.py add --from <street-segment JSON> --level road`; when you drop one, write `evidence --against` with a comparison image (SKILL hard rule 9).
   6. For street view, first pick historical captures from the same season as the photo (`gsv.py near` to see the history, `sheet --date <year>`) and compare facades, retaining walls and lamp-post positions; in summer captures tree crowns and bloom differ a lot, so don't skip a segment because "the trees look small".
 - Local government and media reports: after locating, look up the name, size and year built of unusual man-made objects in the frame (scenic spots, towers, statues) (v008).
+
+- **Photos taken around a candidate point** (Wikimedia Commons, Panoramax, PastVu; Mapillary and Flickr with a free key in `MAPILLARY_TOKEN` / `FLICKR_API_KEY`): useful where there is no Street View, for squares, viewpoints and paths, and for dating with dated photos.
+
+```bash
+uv run ${CLAUDE_SKILL_DIR}/scripts/engines.py photos --at <lat,lon> --radius 300 --out photos.json --dir photos/
+uv run ${CLAUDE_SKILL_DIR}/scripts/match.py rank --query photo.jpg --images photos/ --refine sift --top 10 --out r.json --sheet r.jpg
+```
 
 ## 6. Building-class scan (every church / mosque / station in a region)
 
