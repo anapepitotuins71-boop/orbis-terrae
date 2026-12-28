@@ -17,6 +17,10 @@ Probado el 2026-12-12 con `python3` sin `uv` instalado y con la red cortada (sim
 | `osm.py`, `poi.py`, `signpost.py`, `gazetteer.py`, `board.py children/urban` | red (Overpass usa POST) | no | sí con red abierta y método POST permitido | sí | no |
 | `places.py` | pyarrow + red (S3 público de Overture Maps) | no | sí con red abierta | sí | no: buscar nombre + teléfono en la web |
 | `tiles.py`, `gsv.py`, `baidu_pano.py`, `terrain.py` | red (teselas, elevación) | no | sí con red abierta | sí | no |
+| `shade.py` | numpy/pillow + red (Overpass; teselas para `map`) | no | sí con red abierta | sí | no: abrir shademap.app en ese punto y hora |
+| `moon.py`, `engines.py list/links` | Python (sin red) | sí | sí | sí | no: mooncalc.org; la lista está en `informes/motores-busqueda.md` |
+| `engines.py photos/scenes/day/weather` | red (Commons, Panoramax, PastVu, Open-Meteo, Earth Search, NASA) | no | sí con red abierta | sí | no: abrir esas webs a mano |
+| `aigeo.py` | Python 3.11+, torch + GeoCLIP de huggingface.co (~1,7 GB) | no | lento; solo si la instalación lo precarga | posible, lento | no |
 | `paving.py list/flatten/where` | Python + numpy/pillow/opencv (sin red) | sí, si está opencv | sí | sí | no: `03-patterns.md` |
 | `groundsky.py`, `paving.py rank/search` | red (Overpass, Street View) + torch para comparar | no | sí con red abierta | posible, lento | no |
 | `sat_scan.py`, `match.py` | torch + modelos de huggingface.co (~2 GB) | no | lento; solo si la instalación los precarga | posible, lento | no |

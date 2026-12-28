@@ -677,6 +677,20 @@ class NationalPhones(unittest.TestCase):
             self.assertEqual(self.phones(text), [], text)
 
 
+class KeywordFiller(unittest.TestCase):
+    def test_off_topic_results_count_as_a_search_not_done(self):
+        import intake
+        # Bing answers an automated browser with pages that have nothing to do with the query (2026-12-28)
+        page = [{"title": "Salmon shark", "url": "https://wdfw.wa.gov/x", "site": "wdfw.wa.gov"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, extra in (("q01_bingintl", {"off_topic": True}), ("q02_bingintl", {})):
+                (Path(tmp) / f"{name}.json").write_text(json.dumps({"query": "Plaza Mayor", "engine": "bingintl", "links": page, **extra}), encoding="utf-8")
+            filler, real = intake._collect_text(Path(tmp))
+        self.assertEqual(filler["links"], [])
+        self.assertIn("not done", filler["error"])
+        self.assertEqual((real["links"], real["error"]), (page, None))
+
+
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONUTF8", "1")
     unittest.main(verbosity=1)

@@ -137,6 +137,19 @@ def checks() -> list[dict]:
         [["sun.py", "when", "--at", "40.4,-3.7", "--date", "2025-06-21", "--tz", "Europe/Madrid", "--elev", "40", "--shadow-bearing", "90", "--az-tol", "15"],
          ["sun.py", "facing", "--at", "40.4,-3.7", "--time", "2025-06-21T17:00", "--tz", "Europe/Madrid", "--lit", "left", "--shaded", "right"],
          ["sun.py", "dish", "--at", "31.23,121.47", "--sat", "92.2"]], expect=[r"\d{2}:\d{2}", r"(?i)heading", r"(?i)azimuth|elevation"])
+    add("moon", "moon.py pos / when", "the Moon at a time, and its phase and height back to dates and hours",
+        [["moon.py", "pos", "--at", "42.88,-8.54", "--time", "2024-06-14T23:10", "--tz", "Europe/Madrid"],
+         ["moon.py", "when", "--at", "42.88,-8.54", "--date", "2024-06-14", "--tz", "Europe/Madrid", "--waxing", "--elev", "30:40"]],
+        expect=[r"waxing", r"2024-06-14 \d{2}:\d{2}"])
+    add("shade", "shade.py when", "building shadows back to a time of day",
+        [["shade.py", "when", "--at", "40.7265,-73.9815", "--radius", "120", "--date", "2024-09-30", "--tz", "America/New_York", "--shadow-bearing", "0"]],
+        expect=[r"buildings within", r"2024-09-30  \d{2}:\d{2}"], net=True)
+    add("engines", "engines.py list / links", "catalogue of engines, opened at a point and time",
+        [["engines.py", "list", "--need", "when"], ["engines.py", "links", "--at", "42.88,-8.54", "--time", "2024-06-06T18:30", "--tz", "Europe/Madrid"]],
+        expect=[r"shademap\.app/@42\.88"])
+    add("engines-photos", "engines.py photos", "geotagged photos around a point",
+        [["engines.py", "photos", "--at", "42.8806,-8.5446", "--radius", "200", "--sources", "commons", "--out", "photos.json"]],
+        expect=[r"commons: \d+ photos"], files=["photos.json"], net=True)
     add("sun-overlay", "sun.py overlay", "sun, its path (and the solstices) drawn over the photo",
         [["sun.py", "overlay", "--image", P, "--at", "41.65,-1.85", "--time", "2024-10-12T17:30", "--tz", "Europe/Madrid", "--heading", "235",
           "--hfov", "66", "--horizon-row", "520", "--seasons", "--out", "overlay.png"]], files=["overlay.png"], expect=[r"sun at pixel"])

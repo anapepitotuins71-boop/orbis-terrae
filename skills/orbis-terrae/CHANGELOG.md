@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased: more engines, and at what time it was taken
+
+- New `scripts/engines.py` and `data/engines.json`: 80 engines by need (`list`, `--need when` for date and hour), opened at a point and time (`links`; a link format nobody confirmed opens the home page), and the ones without key asked directly: geotagged photos around a point (`photos`: Commons, Panoramax, PastVu; Mapillary and Flickr with a free key), Sentinel-2 by date (`scenes`), NASA daily image (`day`), hourly weather since 1940 (`weather`). A source that fails is "not searched", never "no photos" (`tests/test_engines.py`).
+- New `scripts/shade.py`: shadows of OpenStreetMap buildings, as ShadeMap draws them (`map`), and the reverse: which hours leave these spots in the sun and those in the shade (`when`), with the doubt in the heights (`tests/test_shade.py`). The possible window held the real hour of four street photos of known time (45 minutes to 5 hours wide; two of them were used to correct the script).
+- New `scripts/moon.py`: phase, height, direction and lit side of the Moon at a time, and back to dates and hours; within 0.03° of PyEphem (`tests/test_moon.py`).
+- New `scripts/aigeo.py`: GeoCLIP run locally. On 30 street views of ordinary spots: right country first in 23, among the first three in 30; within 200 km in 10. Candidates, not evidence (`tests/test_aigeo.py`).
+- `revimg.py --text-engines yandeximg,bingimg`: photos by words outside China (only Chinese engines did it). Bing gives automated browsers filler ("Plaza Mayor Salamanca" → salmon sharks): such a search is marked `off_topic` and `intake.py` counts it as not done. Keyword engines for the rest of the world are no longer asked with a Chinese browser locale.
+- List in Spanish, measurements and limits: `informes/motores-busqueda.md`.
+
 ## Unreleased: a zip that claude.ai accepts
 
 - New `tools/build_claude_skill.py`: the full skill inside claude.ai's limits (200 files, no zip inside, 30 MB). `regions.py` also reads the JSON files of all packs from one `regions/packs.json`, and `scripts/_grids.py` reads the world grids gzipped; answers don't change (`tools/test_claude_skill.py`).

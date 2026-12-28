@@ -6,7 +6,7 @@
 """Reverse image search + Chinese keyword search: headless Chrome or Chromium opens the search engines, saves result screenshots, extracts guess text and links.
 
   revimg.py <image> [<image> ...] --out-dir rev/ [--engines baidu,yandex]      reverse image search
-  revimg.py --query "<keywords>" [--query ...] --out-dir q/ [--text-engines bing,baiduimg,sogouimg,bingintl]   keyword search
+  revimg.py --query "<keywords>" [--query ...] --out-dir q/ [--text-engines bing,baiduimg,sogouimg,bingintl,yandeximg,bingimg]   keyword search
 
 Reverse image search:
 - baidu: the main engine for China. Best coverage of Chinese web pages, Weibo, Baijiahao, e-commerce and scenic-area content; gives a one-line "图中可能是…" ("the image may show…").
@@ -19,6 +19,10 @@ Keyword search (use when general web search tools often fail on Chinese domestic
 - bing: Bing China web results (title + link).
 - bingintl: international Bing (www.bing.com) web results, for places outside China: Western sites, local news, listings. Use it with
   queries in the local language (Spanish, French, ...); cn.bing.com favours Chinese pages.
+- yandeximg: Yandex Images by words, for photos of a described scene outside China. First choice there; the thumbnails are in the screenshot.
+- bingimg: Bing Images by words (title, page and address of each photo).
+  Bing often answers an automated browser with filler that has nothing to do with the query. When hardly any word of the query appears in the
+  results, revimg prints "off topic" and writes `off_topic` in the JSON: that search was not done, it did not "find nothing".
 - baiduimg / sogouimg: result-page screenshots from Baidu Images and Sogou Images, for photos of similar scenes.
 - Baidu web search pops up a security check, not done.
 
@@ -45,19 +49,24 @@ import asyncio
 import io
 import json
 import os
+import re
 import sys
+import unicodedata
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 OWN = {"baidu": ("baidu.com", "bdimg.com", "bdstatic.com"), "yandex": ("yandex.", "ya.ru", "yastatic.net"),
        "bing": ("bing.com", "bing.net", "microsoft.com"), "baiduimg": ("baidu.com", "bdimg.com", "bdstatic.com"),
-       "sogouimg": ("sogou.com", "sogoucdn.com"), "bingintl": ("bing.com", "bing.net", "microsoft.com")}
+       "sogouimg": ("sogou.com", "sogoucdn.com"), "bingintl": ("bing.com", "bing.net", "microsoft.com"),
+       "bingimg": ("bing.com", "bing.net", "microsoft.com"), "yandeximg": ("yandex.", "ya.ru", "yastatic.net")}
+WESTERN = ("bingintl", "bingimg", "yandeximg")          # keyword engines asked in English, not in Chinese
 BAIDU_REFUSED = ("功能优化中", "建议您重新上传其他图片")
 TEXT_URL = {"bing": "https://cn.bing.com/search?q={q}", "baiduimg": "https://image.baidu.com/search/index?tn=baiduimage&word={q}",
             "sogouimg": "https://pic.sogou.com/pics?query={q}",
-            "bingintl": "https://www.bing.com/search?q={q}&setlang=en&cc=us"}
+            "bingintl": "https://www.bing.com/search?q={q}&setlang=en&cc=us",
+            "bingimg": "https://www.bing.com/images/search?q={q}&setlang=en&cc=us", "yandeximg": "https://yandex.com/images/search?text={q}"}
 UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"
 
 
@@ -104,6 +113,20 @@ async def _collect(page, engine: str) -> dict:
         i = lines.index(guess[0])
         guess = [guess[0] + ": " + " / ".join(lines[i + 1:i + 8])]
     return {"url": page.url, "guess": guess, "links": out[:25], "text_head": "\n".join(lines[:60])[:2500]}
+
+
+def _fold(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", unquote(text or "")).lower() if not unicodedata.combining(c))
+
+
+def off_topic(query: str, links: list[dict]) -> bool:
+    """No result carries at least half of the query's words (two at the least, when it has two). Bing gives an automated browser such filler:
+    salmon sharks for "Plaza Mayor Salamanca", hotels in Delhi that only share the word "plaza"."""
+    words = {w for w in re.findall(r"\w+", _fold(query)) if len(w) > 3}
+    if not words or not links:
+        return False
+    need = min(len(words), max(2, -(-len(words) // 2)))
+    return not any(sum(w in _fold(f"{ln['title']} {ln['url']} {ln.get('image', '')} {ln.get('snippet', '')}") for w in words) >= need for ln in links)
 
 
 def _site(url: str) -> str:
@@ -285,16 +308,29 @@ async def _text(ctx, engine: str, query: str, shot: Path) -> dict:
     await page.screenshot(path=str(shot), full_page=True, clip={"x": 0, "y": 0, "width": 1400, "height": 3000})
     if engine in ("bing", "bingintl"):          # same result markup on cn.bing.com and www.bing.com
         rows = await page.evaluate("""() => [...document.querySelectorAll('li.b_algo')].map(li => ({
-            t: (li.querySelector('h2') || {}).innerText || '',
+            t: (li.querySelector('h2') || {}).textContent || '',
             h: (li.querySelector('h2 a') || {}).href || '',
-            site: (li.querySelector('cite') || {}).innerText || '',
-            s: ((li.querySelector('.b_caption p, .b_lineclamp2, .b_lineclamp3, .b_paractl') || {}).innerText || '').slice(0, 200)}))""")
+            site: (li.querySelector('cite') || {}).textContent || '',
+            s: ((li.querySelector('.b_caption p, .b_lineclamp2, .b_lineclamp3, .b_paractl') || {}).textContent || '').slice(0, 200)}))""")
         links = [{"title": r["t"].strip(), "url": r["h"], "site": r["site"].strip()[:80], "snippet": r["s"].strip()} for r in rows if r["t"]]
         res = {"url": page.url, "guess": [], "links": links[:20], "text_head": ""}
+    elif engine == "bingimg":                   # every tile carries its title, page and image address as JSON
+        rows = await page.evaluate("() => [...document.querySelectorAll('a.iusc')].map(a => a.getAttribute('m'))")
+        items = [json.loads(r) for r in rows if r]
+        res = {"url": page.url, "guess": [], "text_head": "", "links": [
+            {"title": it.get("t", ""), "url": it.get("purl", ""), "site": _site(it.get("purl", "")), "image": it.get("murl", "")} for it in items[:40]]}
+    elif engine == "yandeximg":                 # the tiles carry only the address of the image
+        rows = await page.evaluate("() => [...document.querySelectorAll('a[href*=\"img_url=\"]')].map(a => a.href)")
+        urls = list(dict.fromkeys(parse_qs(urlparse(r).query).get("img_url", [""])[0] for r in rows))
+        res = {"url": page.url, "guess": [], "text_head": "", "links": [
+            {"title": unquote(urlparse(u).path.rsplit("/", 1)[-1])[:120], "url": u, "site": _site(u)} for u in urls if u][:40]}
     else:
         res = await _collect(page, engine)
     await page.close()
-    return _checked(res, [response.status] if response and response.status >= 400 else [])
+    res = _checked(res, [response.status] if response and response.status >= 400 else [])
+    if engine in ("bing", "bingintl", "bingimg") and off_topic(query, res.get("links") or []):
+        res["off_topic"] = True
+    return res
 
 
 def _names(images: list[Path]) -> list[str]:
@@ -348,9 +384,11 @@ async def run(images: list[Path], engines: list[str], out_dir: Path, proxy: str 
 
         if queries:
             b = await browser()
-            ctx = await b.new_context(viewport={"width": 1400, "height": 1000}, locale="zh-CN")
+            size = {"width": 1400, "height": 1000}
+            chinese, western = await b.new_context(viewport=size, locale="zh-CN"), await b.new_context(viewport=size, locale="en-US")
             for k, q in enumerate(queries):
                 for eng in text_engines or []:
+                    ctx = western if eng in WESTERN else chinese
                     shot = out_dir / f"q{k + 1:02d}_{eng}.png"
                     previous = file_stamp(shot)
                     try:
@@ -412,6 +450,8 @@ def main() -> None:
             print(f"{head}  error: {r['error']}" + (f"  screenshot {r['screenshot']}" if r.get("screenshot") else ""))
             continue
         print(f"{head}  screenshot {r['screenshot']}")
+        if r.get("off_topic"):
+            print("   off topic: hardly any word of the query is in the results (filler for automated browsers). Count this search as NOT done; try yandeximg or a normal browser.")
         for g in r["guess"][:2]:
             print(f"   guess: {g[:160]}")
         links = [ln for ln in r["links"] if not any(w in ln["title"] for w in excl)]

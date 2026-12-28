@@ -7,12 +7,16 @@
 | `doctor.py` | Environment checks, browser launch, optional endpoint probes; English fixes and JSON output |
 | `exif.py` | GPS, capture time, equivalent focal length, camera heading |
 | `imgprep.py` | zoom (enlarge to read text) / edges (four edges, four corners) / variants (image-search variants) / grid (split into tiles) / `piers` (brightness profile along a given row to find pixel columns of evenly spaced structures; outputs a check image) |
-| `revimg.py` | Baidu image search + Yandex reverse image search; `--query` keyword search (Bing China, Baidu/Sogou Images; `bingintl` = international Bing for places outside China) |
+| `revimg.py` | Baidu image search + Yandex reverse image search; `--query` keyword search (Bing China, Baidu/Sogou Images; `bingintl` = international Bing for places outside China; `yandeximg`, `bingimg` = photos by words outside China) |
 | `geo.py` | Coordinate conversion, bearing and distance, camera geometry (`range --hfov a:b` distance range), `line` alignment line, `intersect` sight-line intersection, `frame` computes the frame and occlusion before excluding, `spacing` pixel columns of evenly spaced structures × known polyline → solve for camera position (optionally scored jointly with the skyline) |
 | `poi.py` | Place names, residential compound names, housing development names, shop names → candidate coordinates; `--region <cc>` picks the pack's sources (CN: 360 Maps + OSM Nominatim + Baidu suggestions), otherwise OSM; lists every same-name point |
 | `places.py` | Everything read on the signs (names, streets, phones, web sites) → spots where they coincide, from Overture Maps places (~99 million businesses, monthly, open data on public S3); tolerates one-letter OCR errors; caches the country or `--bbox` |
 | `listings.py` | Shop and business names → coordinates from Overture Places (no key; DuckDB reads only the parquet row groups inside your box: ~15 s and 60–80 MB per invocation for a town box); `--in-address` for a street address; `--in-phone` for a number read in the photo (the listed number must end with it); `--category <regex>` cuts homonyms; `--address` geocodes. Same data as `places.py`, for one name inside a known town or box, a street address, or a category. Then ring each hit with `match.py rings`. |
 | `sun.py` | Sun position, shadow-length ratio, `locate` location band, `when` time, `street` street orientation, `facing` heading from lit faces, `dish` satellite dish, `overlay` sun + day path + shadow direction drawn on the photo, `reflect` glare in glass / glitter path on water, `panel` panel tilt → hemisphere and latitude band |
+| `shade.py` | Shadows of buildings from OpenStreetMap, as ShadeMap draws them: `when` = which hours leave these spots in the sun and those in the shade (one day or a range of dates; FIRM / FITS / POSSIBLE by the doubt in the heights), `map` = shadows over the satellite image at one time |
+| `moon.py` | Moon at a place and time (`pos`), and the reverse: phase, height, direction or lit side seen in the photo → dates and hours (`when`). Offline |
+| `aigeo.py` | AI guess of the place with GeoCLIP, run on this machine: zones and countries to test when nothing can be read. Candidates, never evidence |
+| `engines.py` | Catalogue of ~80 engines by need (`list`), each opened at a point and time (`links`), and the ones that need no key asked directly: geotagged photos around a point (`photos`), Sentinel-2 by date (`scenes`), the sky from space on a day (`day`), weather by the hour (`weather`) |
 | `measure.py` | Distances, heights and depth in a photo (m, km, ft, mi). **`survey` is the first command on every photo** (horizon, camera height, focal range, ground-distance table with its assumptions; `intake.py` runs it first). Also `camheight` camera height from the photographer's stature or an object in frame; `ground` distance to ground points ± error; `rings` and `depth` distance rings and a ground depth map with scale bar; `scale`, `range`, `height` (also by shadow), `horizon`. Offline, pinhole camera over a flat plane with Earth curvature and refraction; writes an annotated PNG + JSON |
 | `osm.py` | Overpass: find / near (co-occurrence) / crossings (line-to-point) / route (route corridor) / intersect (crossings of two kinds of lines; bends are only labeled, `--rank-near` ranks) / street-scan (street-view geometry template) / geom (export geometry) |
 | `tiles.py` | Satellite tile mosaic, `mark` plots points + overlays GeoJSON lines + field-of-view wedge, `sheet` numbered thumbnails of candidate points |
@@ -102,6 +106,11 @@ The endpoints are all at `https://mapsv0.bdimg.com/`, need no key, and must be a
 | Stock photo libraries (VCG, Getty, Alamy) | Captions carry exact place names and dates | Web search |
 | Local government and local media websites | Check the names and sizes of scenic areas, towers, statues | Web search |
 
+| Yandex Images and Bing Images by words | Photos of a described scene outside China, in the local language | `revimg.py --query "<words>" --text-engines yandeximg,bingimg` |
+
+- Bing (web and images) often answers an automated browser with filler: "Plaza Mayor Salamanca" gave salmon sharks and hotels in Delhi. `revimg.py` marks such a search `off topic`: it was not done. Yandex asks for verification after several searches in a row: space them out, and don't bypass it.
+- **More engines, by need**: `engines.py list` (data in `data/engines.json`; `--need when` for the date and hour, `--country`, `--access keyless`). `engines.py links --at <lat,lon> --time <local time> --tz <zone>` opens them at the candidate point.
+
 ## Place name → coordinates (China)
 
 | Source | Notes |
@@ -139,6 +148,9 @@ The endpoints are all at `https://mapsv0.bdimg.com/`, need no key, and must be a
 | Source | Use |
 |---|---|
 | `sun.py` (NOAA algorithm, within ≤0.02° of NREL SPA) | Sun position; replaces SunCalc |
-| Historical daily weather (temperature, sun/rain) | Check "frozen", "sunny"; with a date, exclude overcast or rainy areas |
-| Historical weather-satellite cloud imagery | Exclude large cloud areas on that day (clearly effective only with typhoons and fronts) |
+| `shade.py` | Hours that fit which spots are in the sun and which in the shade of buildings; replaces ShadeMap when you need the answer in reverse |
+| `moon.py` (Meeus, within 0.05° of PyEphem) | Dates and hours that fit the Moon in a night or evening photo |
+| `engines.py weather` (Open-Meteo, 1940 to today, hourly) | Check "frozen", "sunny"; with a date, exclude overcast or rainy areas |
+| `engines.py day` (NASA, daily since 2000) | Exclude large cloud areas on that day (clearly effective only with typhoons and fronts) |
+| `engines.py scenes` (Sentinel-2, every ~5 days since 2015) | Snow, floods, harvests, burnt ground, big works: before or after |
 | Flightradar24, FlightAware | Flight history by registration; the paid tier can download KML/CSV tracks |

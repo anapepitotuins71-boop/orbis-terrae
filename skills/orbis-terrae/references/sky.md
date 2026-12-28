@@ -87,6 +87,39 @@ uv run scripts/sun.py when --at 30.25,120.16 --dates 2024-01-01:2024-12-31 --tz 
 - **Report the sensitivity before the time**: `when` prints "1° off ≈ N minutes". Write out how many minutes a 1 m error in object height and a 1 m error in shadow length each correspond to (v007: each 1 m of object-height error shifted the time by about 13 minutes; the creator's ±5 minutes was luck).
 - Align the shadow tip with the edge that actually casts it (eave, canopy, railing top), not with the base of the wall.
 
+### Shadows of buildings → time of day
+
+Best when the photo shows a street or a square with a clear edge between sun and shade, even if no upright object can be measured. The place must be known to a few metres.
+
+```bash
+# one point on each side of the edge of a shadow, read on the satellite image; two or three pairs far apart
+uv run scripts/shade.py when --at <lat,lon> --date 2024-06-06 --tz Europe/Madrid --sun <lat,lon> --shade <lat,lon>
+# the date is unknown: one day a week over the possible months; add what you can measure
+uv run scripts/shade.py when --at <lat,lon> --dates 2024-03-01:2024-10-31 --tz Europe/Madrid --sun … --shade … --ratio 1.4 --shadow-bearing 60
+# look at it: shadows drawn on the satellite image at the hour found; prints the ShadeMap link of the same moment
+uv run scripts/shade.py map --at <lat,lon> --time 2024-06-06T18:30 --tz Europe/Madrid --out shade.jpg
+```
+
+- The first line says how many heights are real; the others take the usual height around. Count the floors of the houses that cast the shadow and pass `--default-height` when they differ.
+- Answer with the whole *possible* window: on four photos of known time it held the real hour in all, 45 minutes to 5 hours wide, while the part that *fits* held it in one. To narrow it, add a second measurement: `--shadow-bearing` of a lamp post (±10° is about ±25 minutes at midday) or `--ratio`.
+- Shade from trees, awnings and cars does not count. In a valley add `--terrain`.
+- Checked against shadows in satellite photos (`informes/motores-busqueda.md`): in two cities with real heights the best Sun position was 0.3° and 0.7° from one the Sun really takes there.
+- Independent check in a browser: ShadeMap (`engines.py links --need shadows --at … --time …`).
+
+### The Moon → date and hour of a night photo
+
+```bash
+uv run scripts/moon.py when --at <lat,lon> --dates 2024-05-01:2024-08-31 --tz Europe/Madrid --lit 0.4:0.6 --waxing --elev 20:35 --sky night
+```
+
+- Phase gives the days of the month, height and direction give the hour. A half moon or a crescent dates well, a full moon badly.
+- Lit side: waxing = right in the northern hemisphere, left in the southern. The reverse also holds: lit side + known date → hemisphere.
+- The disc is half a degree wide: a bigger one in a wide photo was added, or the lens was long.
+
+### The weather that day
+
+`engines.py weather --at <lat,lon> --date <day>` gives cloud, rain and snow by the hour; `engines.py day` the clouds seen from space. Hard shadows on an overcast day speak against the date. A matching sky supports nothing: most days look like others.
+
 ### Known city and date → street orientation
 
 Only the angle of the shadow's **direction** relative to the street lets you infer the street orientation; shadow length doesn't (v009 inferred the orientation from shadow length; the reasoning doesn't hold).
